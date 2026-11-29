@@ -4,7 +4,7 @@ export const steps = [
   {
     number: "1.",
     title: "Create or Join",
-    description: "Start a team or enter an invitation code.",
+    description: "Start a Organization or enter an invitation code.",
     Icon: UserRoundPlus,
   },
   {

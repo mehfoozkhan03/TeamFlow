@@ -18,10 +18,15 @@ import { Settings } from "../Pages/Settings";
 import { Profile } from "../Pages/Profile";
 import { ErrorPage } from "../Pages/ErrorPage";
 
+// Organization and Team
+import TeamOnboarding from "../Components/Team/TeamOnboarding";
+
+import OrganizationDashboard from "../Pages/OrganizationDashboard";
+
 // Member dashboard pages
 import { MemberDashboard } from "../Components/Member/pages/Overview";
 import { MyTasks } from "../Components/Member/pages/MyTasks";
-import {Project} from "../Components/Member/pages/Project";
+import { Project } from "../Components/Member/pages/Project";
 import { TeamMember } from "../Components/Member/pages/TeamMember";
 import { Activity } from "../Components/Member/pages/Activity";
 import { Notification } from "../Components/Member/pages/Notification";
@@ -32,7 +37,8 @@ export const AllRoutes = () => {
   return (
     <Routes>
 
-      {/* Public Routes */}
+      {/* ================= PUBLIC ROUTES ================= */}
+
       <Route element={<PublicRoute />}>
         <Route element={<Layout />}>
           <Route path="/login" element={<Login />} />
@@ -40,22 +46,34 @@ export const AllRoutes = () => {
         </Route>
       </Route>
 
-      {/* Protected Routes */}
+      {/* ================= PROTECTED ROUTES ================= */}
+
       <Route element={<PrivateRoute />}>
 
-        {/* Main Application Routes */}
-        <Route path="/" element={<Layout />}>
-          <Route index element={<Home />} />
-          <Route path="about" element={<About />} />
-          <Route path="contact" element={<Contact />} />
-          <Route path="settings" element={<Settings />} />
-          <Route path="profile" element={<Profile />} />
-          <Route path="overview" element={<Overview />} />
+        {/* Main application routes WITH Navbar */}
+        <Route element={<Layout />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/contact" element={<Contact />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/overview" element={<Overview />} />
+          <Route path="/org/:orgId" element={<OrganizationDashboard />}/>
+
+          {/* Organization onboarding WITH Navbar */}
+          <Route
+            path="/org/:orgId/team-onboarding"
+            element={<TeamOnboarding />}
+          />
         </Route>
 
-        {/* Member Dashboard Routes */}
+        {/* Member dashboard routes */}
         <Route path="/member" element={<MemberLayout />}>
-        <Route index element={<Navigate to="overview" replace />} />
+          <Route
+            index
+            element={<Navigate to="overview" replace />}
+          />
+
           <Route path="overview" element={<MemberDashboard />} />
           <Route path="tasks" element={<MyTasks />} />
           <Route path="projects" element={<Project />} />
@@ -68,7 +86,8 @@ export const AllRoutes = () => {
 
       </Route>
 
-      {/* Unknown Routes */}
+      {/* ================= UNKNOWN ROUTES ================= */}
+
       <Route path="*" element={<ErrorPage />} />
 
     </Routes>
