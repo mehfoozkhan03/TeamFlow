@@ -1,66 +1,68 @@
-const { UserModel } = require("../Model/User.model");
-require("dotenv").config({});
 
-const { genSalt, hash, compare } = require("bcrypt");
+const { UserModel } = require("../Model/User.model");
+const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 
-// SIGNUP: Create a new user in the database
+require("dotenv").config({
+  path: ".env.production",
+});
+
+// ================= SIGNUP =================
+
 const Signup = async (req, res) => {
   try {
     const { password, ...rest } = req.body;
 
-    console.log("pass", password);
-    console.log("process.env.salt", typeof +process.env.salt);
-
-    genSalt(+process.env.salt, async (err, salt) => {
-      console.log("salt", salt);
-
-      if (err) {
-        return res.status(500).send({
-          msg: "Error generating salt",
-        });
-      }
-
-      hash(password, salt, async (err, hashPass) => {
-        if (err) {
-          return res.status(500).send({
-            msg: "Error hashing password",
-          });
-        }
-
-        try {
-          const finalData = {
-            ...rest,
-            password: hashPass,
-          };
-
-          const userValue = await UserModel.create(finalData);
-
-          return res.status(201).send({
-            msg: "Signup successful",
-            userValue,
-          });
-        } catch (error) {
-          return res.status(500).send({
-            msg: "Something went wrong during signup",
-          });
-        }
+    if (!password) {
+      return res.status(400).json({
+        success: false,
+        msg: "Password is required",
       });
+    }
+
+    const saltRounds = Number(process.env.salt) || 10;
+
+    const salt = await bcrypt.genSalt(saltRounds);
+    const hashedPassword = await bcrypt.hash(password, salt);
+
+    const userValue = await UserModel.create({
+      ...rest,
+      password: hashedPassword,
     });
+
+    return res.status(201).json({
+      success: true,
+      msg: "Signup successful",
+      userValue,
+    });
+
   } catch (error) {
-    return res.status(500).send({
-      msg: "Something went wrong on the server",
+    console.error("Signup error:", error);
+
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        msg: "User already exists",
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      msg: "Something went wrong during signup",
     });
   }
 };
 
-// LOGIN: Verify credentials and generate a JWT token
+
+// ================= LOGIN =================
+
 const Login = async (req, res) => {
   try {
     const { email, password } = req.body;
 
     if (!email || !password) {
       return res.status(400).json({
+        success: false,
         msg: "Please provide email and password",
       });
     }
@@ -69,22 +71,26 @@ const Login = async (req, res) => {
 
     if (!presentUser) {
       return res.status(404).json({
+        success: false,
         msg: "Please signup first",
       });
     }
 
-    const result = await compare(password, presentUser.password);
+    const result = await bcrypt.compare(
+      password,
+      presentUser.password
+    );
 
     if (!result) {
       return res.status(401).json({
+        success: false,
         msg: "Please enter correct email or password",
       });
     }
 
     if (!process.env.privateKey) {
-      console.error("JWT privateKey is missing from environment variables");
-
       return res.status(500).json({
+        success: false,
         msg: "JWT configuration error",
       });
     }
@@ -95,54 +101,80 @@ const Login = async (req, res) => {
         email: presentUser.email,
       },
       process.env.privateKey,
-      { expiresIn: "1d" },
+      { expiresIn: "1d" }
     );
+
+    const isProduction = process.env.NODE_ENV === "production";
 
     return res
       .cookie("token", token, {
-        httpOnly: false,
-        secure: false,
-        sameSite: "Lax",
-        maxAge: 7 * 24 * 60 * 60 * 1000,
+        httpOnly: true,
+        secure: isProduction,
+        sameSite: "lax",
+        maxAge: 24 * 60 * 60 * 1000,
+        path: "/",
       })
       .status(200)
       .json({
+        success: true,
         msg: "Login successful",
         user: {
           id: presentUser._id,
           email: presentUser.email,
-          token,
         },
       });
+
   } catch (error) {
-    console.error("Login error:", error.message);
+    console.error("Login error:", error);
 
     return res.status(500).json({
+      success: false,
       msg: "Something went wrong during login",
     });
   }
 };
 
-// GET ME: Fetch the currently logged-in user's details
+
+// ================= GET ME =================
+
 const GetMe = async (req, res) => {
   try {
-    const user = await UserModel.findById(req.user.userId).select("-password");
+    const userId = req.user?._id || req.user?.userId;
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        msg: "Unauthorized",
+      });
+    }
+
+    const user = await UserModel.findById(userId).select("-password");
 
     if (!user) {
       return res.status(404).json({
+        success: false,
         msg: "User not found",
       });
     }
 
     return res.status(200).json({
+      success: true,
       msg: "User details fetched successfully",
       user,
     });
+
   } catch (error) {
+    console.error("GetMe error:", error);
+
     return res.status(500).json({
+      success: false,
       msg: "Failed to fetch user details",
     });
   }
 };
 
-module.exports = { Signup, Login, GetMe };
+module.exports = {
+  Signup,
+  Login,
+  GetMe,
+};

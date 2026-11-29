@@ -1,13 +1,19 @@
 
 const mongoose = require("mongoose");
 
+const crypto = require("crypto");
+
 const Organization = require("../Model/organizations.model");
 const OrganizationMember = require("../Model/organizationMembers.model");
 
-// Helper: validate ObjectId
+
+
+// ==========================================
+// HELPERS
+// ==========================================
+
 const isValidId = (id) => mongoose.isValidObjectId(id);
 
-// Helper: get active membership
 const getActiveMembership = async (organizationId, userId) => {
   return OrganizationMember.findOne({
     organization: organizationId,
@@ -16,7 +22,6 @@ const getActiveMembership = async (organizationId, userId) => {
   });
 };
 
-// Helper: create URL-friendly slug
 const createSlug = (name) => {
   return name
     .toLowerCase()
@@ -27,14 +32,42 @@ const createSlug = (name) => {
     .replace(/^-+|-+$/g, "");
 };
 
+const generateOrganizationCode = async () => {
+  let code;
+  let exists = true;
+
+  while (exists) {
+    code = `ORG-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+
+    exists = await Organization.exists({
+      organizationCode: code,
+    });
+  }
+
+  return code;
+};
+
+// ==========================================
 // CREATE ORGANIZATION
-// POST /
+// POST /api/organizations/createOrg
+// ==========================================
+
+
 exports.createOrganization = async (req, res) => {
   let organization;
 
   try {
-    const userId = req.user?._id;
-    const { name, logoUrl, timezone } = req.body;
+    const userId = req.user?._id || req.user?.userId;
+
+    const {
+      name,
+      orgName,
+      description,
+      logoUrl,
+      timezone,
+    } = req.body;
+
+    const organizationName = name || orgName;
 
     if (!userId) {
       return res.status(401).json({
@@ -43,90 +76,91 @@ exports.createOrganization = async (req, res) => {
       });
     }
 
-    if (typeof name !== "string" || !name.trim()) {
+    if (
+      typeof organizationName !== "string" ||
+      !organizationName.trim()
+    ) {
       return res.status(400).json({
         success: false,
         message: "Organization name is required",
       });
     }
 
-    if (name.trim().length > 160) {
+    if (organizationName.trim().length > 160) {
       return res.status(400).json({
         success: false,
         message: "Organization name cannot exceed 160 characters",
       });
     }
 
-    const slug = createSlug(name);
+    if (
+      description !== undefined &&
+      (typeof description !== "string" ||
+        description.length > 500)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid description",
+      });
+    }
+
+    const slug = createSlug(organizationName);
 
     if (!slug) {
       return res.status(400).json({
         success: false,
-        message: "Cannot generate a valid organization slug",
+        message: "Invalid organization slug",
       });
     }
 
-    if (logoUrl !== undefined && typeof logoUrl !== "string") {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid logo URL",
-      });
-    }
+    // Generate organization code
+    const organizationCode = await generateOrganizationCode();
 
-    if (timezone !== undefined && typeof timezone !== "string") {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid timezone",
-      });
-    }
+    console.log("Generated organization code:", organizationCode);
 
-    if (logoUrl && logoUrl.trim().length > 2048) {
-      return res.status(400).json({
-        success: false,
-        message: "Logo URL is too long",
-      });
-    }
-
-    // Create organization
+    // Save organization
     organization = await Organization.create({
-      name: name.trim(),
+      name: organizationName.trim(),
+      description: description?.trim() || "",
+      organizationCode: organizationCode,
       slug,
-      logoUrl: logoUrl?.trim(),
+      logoUrl: logoUrl?.trim() || "",
       timezone: timezone?.trim() || "UTC",
       createdBy: userId,
     });
 
     // Add creator as owner
-    try {
-      await OrganizationMember.create({
-        organization: organization._id,
-        user: userId,
-        role: "owner",
-        status: "active",
-        joinedAt: new Date(),
-      });
-    } catch (membershipError) {
-      // Avoid leaving an organization without its owner
-      await Organization.deleteOne({
-        _id: organization._id,
-        createdBy: userId,
-      });
-
-      throw membershipError;
-    }
+    await OrganizationMember.create({
+      organization: organization._id,
+      user: userId,
+      role: "owner",
+      status: "active",
+      joinedAt: new Date(),
+    });
 
     return res.status(201).json({
       success: true,
       message: "Organization created successfully",
       organization,
     });
+
   } catch (error) {
     console.error("Create organization error:", error);
+
+    // Rollback organization if owner membership creation failed
+    if (organization?._id) {
+      await Organization.deleteOne({
+        _id: organization._id,
+        createdBy: req.user?._id || req.user?.userId,
+      }).catch((rollbackError) => {
+        console.error("Organization rollback failed:", rollbackError);
+      });
+    }
 
     if (error.code === 11000) {
       return res.status(409).json({
         success: false,
-        message: "Organization slug already exists",
+        message: "Organization code or slug already exists",
       });
     }
 
@@ -137,8 +171,108 @@ exports.createOrganization = async (req, res) => {
   }
 };
 
+// ==========================================
+// JOIN ORGANIZATION
+// POST /api/organizations/joinOrg
+// ==========================================
+
+exports.joinOrganization = async (req, res) => {
+  try {
+    const userId = req.user?._id || req.user?.userId;
+
+    const { organizationCode, inviteCode, code } = req.body;
+
+    const joinCode = (
+      organizationCode || inviteCode || code || ""
+    ).trim().toUpperCase();
+
+    if (!userId || !mongoose.isValidObjectId(userId)) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized",
+      });
+    }
+
+    if (!joinCode) {
+      return res.status(400).json({
+        success: false,
+        message: "Organization invitation code is required",
+      });
+    }
+
+    const organization = await Organization.findOne({
+      organizationCode: joinCode,
+      status: "active",
+    });
+
+    if (!organization) {
+      return res.status(404).json({
+        success: false,
+        message: "Invalid organization code",
+      });
+    }
+
+    // Check existing membership
+    const existingMembership = await OrganizationMember.findOne({
+      organization: organization._id,
+      user: userId,
+    });
+
+    if (existingMembership) {
+      if (existingMembership.status === "suspended") {
+        return res.status(403).json({
+          success: false,
+          message: "Your organization membership is suspended",
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: "You are already a member of this organization",
+        organization,
+      });
+    }
+
+    // Add user as a member
+    await OrganizationMember.create({
+      organization: organization._id,
+      user: userId,
+      role: "member",
+      status: "active",
+      invitedBy: organization.createdBy,
+      joinedAt: new Date(),
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Joined organization successfully",
+      organization,
+    });
+
+  } catch (error) {
+    console.error("Join organization error:", error);
+
+    // Handle simultaneous duplicate membership requests
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "You are already a member of this organization",
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to join organization",
+    });
+  }
+};
+
+
+// ==========================================
 // GET MY ORGANIZATIONS
-// GET /
+// GET /api/organizations/getOrg
+// ==========================================
+
 exports.getMyOrganizations = async (req, res) => {
   try {
     const userId = req.user?._id;
@@ -185,6 +319,7 @@ exports.getMyOrganizations = async (req, res) => {
       total: data.length,
       organizations: data,
     });
+
   } catch (error) {
     console.error("Get my organizations error:", error);
 
@@ -195,8 +330,12 @@ exports.getMyOrganizations = async (req, res) => {
   }
 };
 
-// GET ORGANIZATION DETAILS
-// GET /:organizationId
+
+// ==========================================
+// GET ORGANIZATION BY ID
+// GET /api/organizations/:organizationId
+// ==========================================
+
 exports.getOrganizationById = async (req, res) => {
   try {
     const { organizationId } = req.params;
@@ -240,6 +379,7 @@ exports.getOrganizationById = async (req, res) => {
         role: membership.role,
       },
     });
+
   } catch (error) {
     console.error("Get organization error:", error);
 
@@ -250,8 +390,12 @@ exports.getOrganizationById = async (req, res) => {
   }
 };
 
+
+// ==========================================
 // UPDATE ORGANIZATION
-// PATCH /:organizationId
+// PATCH /api/organizations/:organizationId
+// ==========================================
+
 exports.updateOrganization = async (req, res) => {
   try {
     const { organizationId } = req.params;
@@ -276,7 +420,13 @@ exports.updateOrganization = async (req, res) => {
       });
     }
 
-    const { name, slug, logoUrl, timezone } = req.body;
+    const {
+      name,
+      description,
+      slug,
+      logoUrl,
+      timezone,
+    } = req.body;
 
     const updates = {};
 
@@ -293,6 +443,20 @@ exports.updateOrganization = async (req, res) => {
       }
 
       updates.name = name.trim();
+    }
+
+    if (description !== undefined) {
+      if (
+        typeof description !== "string" ||
+        description.length > 500
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid organization description",
+        });
+      }
+
+      updates.description = description.trim();
     }
 
     if (slug !== undefined) {
@@ -318,7 +482,7 @@ exports.updateOrganization = async (req, res) => {
     if (logoUrl !== undefined) {
       if (
         typeof logoUrl !== "string" ||
-        logoUrl.trim().length > 2048
+        logoUrl.length > 2048
       ) {
         return res.status(400).json({
           success: false,
@@ -377,6 +541,7 @@ exports.updateOrganization = async (req, res) => {
       message: "Organization updated successfully",
       organization,
     });
+
   } catch (error) {
     console.error("Update organization error:", error);
 
@@ -394,8 +559,12 @@ exports.updateOrganization = async (req, res) => {
   }
 };
 
+
+// ==========================================
 // DELETE / ARCHIVE ORGANIZATION
-// DELETE /:organizationId
+// DELETE /api/organizations/:organizationId
+// ==========================================
+
 exports.deleteOrganization = async (req, res) => {
   try {
     const { organizationId } = req.params;
@@ -446,6 +615,7 @@ exports.deleteOrganization = async (req, res) => {
       success: true,
       message: "Organization archived successfully",
     });
+
   } catch (error) {
     console.error("Delete organization error:", error);
 

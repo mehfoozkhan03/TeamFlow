@@ -48,13 +48,18 @@ const organizationMemberSchema = new mongoose.Schema(
   }
 );
 
-// One membership record per user per organization
+// Prevent duplicate membership
 organizationMemberSchema.index(
-  { organization: 1, user: 1 },
-  { unique: true }
+  {
+    organization: 1,
+    user: 1,
+  },
+  {
+    unique: true,
+  }
 );
 
-// Useful for listing members by organization and status
+// Organization member listing
 organizationMemberSchema.index({
   organization: 1,
   status: 1,
