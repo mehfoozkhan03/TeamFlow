@@ -8,7 +8,7 @@ const protect = (req, res, next) => {
     if (!token) {
       return res.status(401).json({
         success: false,
-        msg: "Access denied. Token required",
+        message: "Access denied. Token required.",
       });
     }
 
@@ -17,9 +17,24 @@ const protect = (req, res, next) => {
       process.env.privateKey
     );
 
+    // Normalize user ID
+    const userId =
+      decoded.userId ||
+      decoded.id ||
+      decoded._id;
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid token payload.",
+      });
+    }
+
     req.user = {
       ...decoded,
-      _id: decoded.userId,
+      id: userId,
+      _id: userId,
+      userId: userId,
     };
 
     next();
@@ -29,7 +44,7 @@ const protect = (req, res, next) => {
 
     return res.status(401).json({
       success: false,
-      msg: "Invalid or expired token",
+      message: "Invalid or expired token.",
     });
   }
 };
