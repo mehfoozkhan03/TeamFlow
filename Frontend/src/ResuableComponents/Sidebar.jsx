@@ -22,15 +22,21 @@ export const Sidebar = ({
     <aside className="flex h-full w-[270px] shrink-0 flex-col border-r border-slate-200 bg-white">
 
       {/* Logo */}
-      <div className="flex h-[77px] items-center gap-3 border-b border-slate-100 px-6">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-600 text-white shadow-md shadow-purple-200">
-          <Users size={22} />
-        </div>
+      {/* Logo */}
+<div className="flex h-[77px] items-center gap-3 border-b border-slate-700 px-6">
+  <div className="flex h-[52px] w-[52px] items-center justify-center rounded-[18px] bg-violet-600 text-white">
+    <Users size={27} strokeWidth={3} />
+  </div>
 
-        <h1 className="text-xl font-extrabold tracking-tight text-slate-900">
-          Team<span className="text-purple-600">Flow</span>
-        </h1>
-      </div>
+  <div>
+    <h1 className="text-[23px] font-extrabold text-white">
+      TeamFlow
+    </h1>
+    <p className="text-sm text-slate-200">
+      Work smarter together
+    </p>
+  </div>
+</div>
 
       {/* Team Selector */}
       <div className="px-4 py-5">
@@ -55,7 +61,7 @@ export const Sidebar = ({
       </div>
 
       {/* Navigation */}
-<nav className="sidebar-scrollbar min-h-0 flex-1 space-y-7 overflow-y-auto overscroll-contain px-4 pb-5">
+      <nav className="sidebar-scrollbar min-h-0 flex-1 space-y-7 overflow-y-auto overscroll-contain px-4 pb-5">
         {config.sections.map((section) => (
           <div key={section.title}>
             <h3 className="mb-3 px-3 text-[10px] font-bold tracking-[1.5px] text-slate-400">
@@ -98,7 +104,6 @@ export const Sidebar = ({
             </div>
           </div>
         ))}
-
       </nav>
 
       {/* User Profile */}

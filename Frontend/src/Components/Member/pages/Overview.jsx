@@ -18,6 +18,7 @@ import { WelcomeBanner } from "../components/WelcomeBanner";
 import { TaskTable } from "../components/TaskTable";
 
 import { toggleTaskCompletion } from "../../../Store/Member/Member";
+import { useTheme } from "../../../Context/ThemeContext";
 
 // Get today's date in YYYY-MM-DD format.
 const getTodayDate = () => {
@@ -98,6 +99,23 @@ export const MemberDashboard = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
+  // Get the current application theme.
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
+
+  // Shared theme styles.
+  const cardStyle = isDark
+    ? "border-slate-700 bg-[#202433]"
+    : "border-slate-200 bg-white";
+
+  const headingStyle = isDark
+    ? "text-slate-100"
+    : "text-slate-900";
+
+  const descriptionStyle = isDark
+    ? "text-slate-400"
+    : "text-slate-500";
+
   // Read the shared task list from Redux.
   const tasks = useSelector(
     (state) => state.member?.tasks ?? []
@@ -129,7 +147,7 @@ export const MemberDashboard = () => {
   // Calculate workload chart segments.
   const getChartGradient = () => {
     if (taskCounts.total === 0) {
-      return "conic-gradient(#e5e7eb 0deg 360deg)";
+      return "conic-gradient(#94a3b8 0deg 360deg)";
     }
 
     const todo =
@@ -169,8 +187,13 @@ export const MemberDashboard = () => {
   };
 
   return (
-    <main className="min-h-full space-y-5 bg-[#f7f8fc] p-6 max-md:p-4">
-
+    <main
+      className={`min-h-full space-y-5 p-6 transition-colors duration-200 max-md:p-4 ${
+        isDark
+          ? "bg-[#171923] text-slate-100"
+          : "bg-[#f7f8fc] text-slate-900"
+      }`}
+    >
       <WelcomeBanner />
 
       {/* Dynamic task statistic cards */}
@@ -209,21 +232,23 @@ export const MemberDashboard = () => {
       </section>
 
       {/* Tasks from Redux store */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      <section
+        className={`overflow-hidden rounded-2xl border transition-colors duration-200 ${cardStyle}`}
+      >
         <div className="flex items-start justify-between p-5">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
+            <h2 className={`text-base font-semibold ${headingStyle}`}>
               My Tasks
             </h2>
 
-            <p className="mt-1 text-[11px] text-slate-400">
+            <p className={`mt-1 text-[11px] ${descriptionStyle}`}>
               Keep track of what needs your attention.
             </p>
           </div>
 
           <button
             onClick={() => navigate("/member/tasks")}
-            className="flex items-center gap-2 text-[11px] font-semibold text-violet-600"
+            className="flex items-center gap-2 text-[11px] font-semibold text-violet-500 hover:text-violet-400"
           >
             View all <ChevronRight size={16} />
           </button>
@@ -238,14 +263,16 @@ export const MemberDashboard = () => {
       <div className="grid grid-cols-[1.7fr_1fr] gap-4 max-xl:grid-cols-1">
 
         {/* Dynamic workload chart */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5">
+        <section
+          className={`rounded-2xl border p-5 transition-colors duration-200 ${cardStyle}`}
+        >
           <div className="flex items-start justify-between">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">
+              <h2 className={`text-base font-semibold ${headingStyle}`}>
                 My Workload
               </h2>
 
-              <p className="mt-1 text-[11px] text-slate-400">
+              <p className={`mt-1 text-[11px] ${descriptionStyle}`}>
                 Your assigned task status.
               </p>
             </div>
@@ -260,37 +287,33 @@ export const MemberDashboard = () => {
                 background: getChartGradient(),
               }}
             >
-              <div className="grid h-24 w-24 place-items-center rounded-full bg-white text-center">
+              <div
+                className={`grid h-24 w-24 place-items-center rounded-full text-center ${
+                  isDark ? "bg-[#202433]" : "bg-white"
+                }`}
+              >
                 <div>
-                  <p className="text-xl font-bold text-slate-900">
+                  <p className={`text-xl font-bold ${headingStyle}`}>
                     {taskCounts.total}
                   </p>
 
-                  <p className="mt-1 text-[10px] text-slate-400">
+                  <p className={`mt-1 text-[10px] ${descriptionStyle}`}>
                     Total tasks
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="w-full space-y-4 text-xs text-slate-500">
+            <div
+              className={`w-full space-y-4 text-xs ${
+                isDark ? "text-slate-300" : "text-slate-500"
+              }`}
+            >
               {[
                 ["To Do", taskCounts.todo, "bg-violet-300"],
-                [
-                  "In Progress",
-                  taskCounts.inProgress,
-                  "bg-violet-600",
-                ],
-                [
-                  "In Review",
-                  taskCounts.inReview,
-                  "bg-slate-300",
-                ],
-                [
-                  "Completed",
-                  taskCounts.completed,
-                  "bg-emerald-500",
-                ],
+                ["In Progress", taskCounts.inProgress, "bg-violet-600"],
+                ["In Review", taskCounts.inReview, "bg-slate-400"],
+                ["Completed", taskCounts.completed, "bg-emerald-500"],
               ].map(([name, count, color]) => (
                 <div
                   key={name}
@@ -302,13 +325,19 @@ export const MemberDashboard = () => {
 
                   <span className="flex-1">{name}</span>
 
-                  <b className="text-slate-900">{count}</b>
+                  <b className={headingStyle}>{count}</b>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="mt-5 flex items-center gap-3 rounded-xl bg-violet-50 px-4 py-3 text-xs text-violet-800">
+          <div
+            className={`mt-5 flex items-center gap-3 rounded-xl px-4 py-3 text-xs ${
+              isDark
+                ? "bg-violet-500/10 text-violet-300"
+                : "bg-violet-50 text-violet-800"
+            }`}
+          >
             <Activity size={18} />
 
             <span>
@@ -318,24 +347,32 @@ export const MemberDashboard = () => {
         </section>
 
         {/* Upcoming deadlines */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5">
+        <section
+          className={`rounded-2xl border p-5 transition-colors duration-200 ${cardStyle}`}
+        >
           <div className="flex items-start justify-between">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">
+              <h2 className={`text-base font-semibold ${headingStyle}`}>
                 Upcoming Deadlines
               </h2>
 
-              <p className="mt-1 text-[11px] text-slate-400">
+              <p className={`mt-1 text-[11px] ${descriptionStyle}`}>
                 Plan ahead and stay on track.
               </p>
             </div>
 
-            <button className="text-[11px] font-semibold text-violet-600">
+            <button
+              className="text-[11px] font-semibold text-violet-500"
+            >
               View calendar
             </button>
           </div>
 
-          <div className="mt-5 divide-y divide-slate-100">
+          <div
+            className={`mt-5 divide-y ${
+              isDark ? "divide-slate-700" : "divide-slate-100"
+            }`}
+          >
             {upcomingTasks.length > 0 ? (
               upcomingTasks.map((task) => {
                 const deadlineDate = task.dueDate
@@ -368,8 +405,12 @@ export const MemberDashboard = () => {
                     <div
                       className={`rounded-lg px-3 py-2 text-center ${
                         overdue
-                          ? "bg-rose-50 text-rose-600"
-                          : "bg-violet-50 text-violet-600"
+                          ? isDark
+                            ? "bg-rose-500/10 text-rose-400"
+                            : "bg-rose-50 text-rose-600"
+                          : isDark
+                            ? "bg-violet-500/10 text-violet-300"
+                            : "bg-violet-50 text-violet-600"
                       }`}
                     >
                       <b className="block text-lg">{day}</b>
@@ -380,11 +421,11 @@ export const MemberDashboard = () => {
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-slate-800">
+                      <p className={`text-xs font-bold ${headingStyle}`}>
                         {task.title}
                       </p>
 
-                      <p className="mt-1 text-[10px] text-slate-400">
+                      <p className={`mt-1 text-[10px] ${descriptionStyle}`}>
                         {task.project}
                       </p>
 
@@ -395,7 +436,13 @@ export const MemberDashboard = () => {
                       )}
                     </div>
 
-                    <span className="rounded-md bg-rose-50 px-2 py-1 text-[9px] font-semibold text-rose-600">
+                    <span
+                      className={`rounded-md px-2 py-1 text-[9px] font-semibold ${
+                        isDark
+                          ? "bg-rose-500/10 text-rose-400"
+                          : "bg-rose-50 text-rose-600"
+                      }`}
+                    >
                       {task.priority}
                     </span>
                   </div>
@@ -411,21 +458,23 @@ export const MemberDashboard = () => {
       </div>
 
       {/* My Projects */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5">
+      <section
+        className={`rounded-2xl border p-5 transition-colors duration-200 ${cardStyle}`}
+      >
         <div className="mb-4 flex items-start justify-between">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
+            <h2 className={`text-base font-semibold ${headingStyle}`}>
               My Projects
             </h2>
 
-            <p className="mt-1 text-[11px] text-slate-400">
+            <p className={`mt-1 text-[11px] ${descriptionStyle}`}>
               Projects you’re contributing to.
             </p>
           </div>
 
           <button
             onClick={() => navigate("/member/projects")}
-            className="text-[11px] font-semibold text-violet-600"
+            className="text-[11px] font-semibold text-violet-500"
           >
             View all <ChevronRight className="inline" size={15} />
           </button>
@@ -437,23 +486,35 @@ export const MemberDashboard = () => {
         ].map(([name, progress, completed, date]) => (
           <div
             key={name}
-            className="grid grid-cols-[1.3fr_0.7fr_0.7fr_auto] items-center gap-5 border-t border-slate-100 py-5 max-md:grid-cols-1"
+            className={`grid grid-cols-[1.3fr_0.7fr_0.7fr_auto] items-center gap-5 border-t py-5 max-md:grid-cols-1 ${
+              isDark ? "border-slate-700" : "border-slate-100"
+            }`}
           >
             <div className="flex items-center gap-4">
-              <span className="rounded-xl bg-violet-50 p-3 text-violet-600">
+              <span
+                className={`rounded-xl p-3 ${
+                  isDark
+                    ? "bg-violet-500/10 text-violet-300"
+                    : "bg-violet-50 text-violet-600"
+                }`}
+              >
                 <Folder size={22} />
               </span>
 
               <div className="flex-1">
-                <b className="text-xs text-slate-900">
+                <b className={`text-xs ${headingStyle}`}>
                   {name}
                 </b>
 
-                <p className="mt-1 text-[10px] text-slate-400">
+                <p className={`mt-1 text-[10px] ${descriptionStyle}`}>
                   Overall project progress
                 </p>
 
-                <div className="mt-2 h-1.5 rounded-full bg-slate-100">
+                <div
+                  className={`mt-2 h-1.5 rounded-full ${
+                    isDark ? "bg-slate-700" : "bg-slate-100"
+                  }`}
+                >
                   <div
                     className="h-1.5 rounded-full bg-violet-600"
                     style={{ width: `${progress}%` }}
@@ -461,25 +522,29 @@ export const MemberDashboard = () => {
                 </div>
               </div>
 
-              <b className="text-[10px] text-violet-600">
+              <b className="text-[10px] text-violet-500">
                 {progress}%
               </b>
             </div>
 
             <div>
-              <p className="text-[10px] text-slate-400">
+              <p className={`text-[10px] ${descriptionStyle}`}>
                 My completed tasks
               </p>
 
-              <b className="text-xs">{completed}</b>
+              <b className={`text-xs ${headingStyle}`}>
+                {completed}
+              </b>
             </div>
 
             <div>
-              <p className="text-[10px] text-slate-400">
+              <p className={`text-[10px] ${descriptionStyle}`}>
                 Deadline
               </p>
 
-              <b className="text-xs">{date}</b>
+              <b className={`text-xs ${headingStyle}`}>
+                {date}
+              </b>
             </div>
 
             <ChevronRight
@@ -491,21 +556,23 @@ export const MemberDashboard = () => {
       </section>
 
       {/* Recent Team Activity */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5">
+      <section
+        className={`rounded-2xl border p-5 transition-colors duration-200 ${cardStyle}`}
+      >
         <div className="mb-4 flex items-start justify-between">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
+            <h2 className={`text-base font-semibold ${headingStyle}`}>
               Recent Team Activity
             </h2>
 
-            <p className="mt-1 text-[11px] text-slate-400">
+            <p className={`mt-1 text-[11px] ${descriptionStyle}`}>
               Latest updates from DevSquad.
             </p>
           </div>
 
           <button
             onClick={() => navigate("/member/activity")}
-            className="text-[11px] font-semibold text-violet-600"
+            className="text-[11px] font-semibold text-violet-500"
           >
             View all
           </button>
@@ -521,13 +588,17 @@ export const MemberDashboard = () => {
                 <span className="mt-1 h-2 w-2 rounded-full bg-violet-500" />
 
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs text-slate-600">
-                    <b className="text-slate-800">{person}</b>{" "}
+                  <p
+                    className={`text-xs ${
+                      isDark ? "text-slate-300" : "text-slate-600"
+                    }`}
+                  >
+                    <b className={headingStyle}>{person}</b>{" "}
                     {action}{" "}
-                    <b className="text-violet-700">{item}</b>
+                    <b className="text-violet-500">{item}</b>
                   </p>
 
-                  <p className="mt-2 text-[10px] text-slate-400">
+                  <p className={`mt-2 text-[10px] ${descriptionStyle}`}>
                     {detail}
                   </p>
                 </div>
@@ -540,7 +611,6 @@ export const MemberDashboard = () => {
           )}
         </div>
       </section>
-
     </main>
   );
 };
