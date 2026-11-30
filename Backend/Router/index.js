@@ -1,42 +1,40 @@
 
 const router = require("express").Router();
 
-// Users
+// ================= USERS =================
 router.use("/users", require("./User.routes").UserRoutes);
 
-// Organizations
+// ================= ORGANIZATIONS =================
 router.use("/organizations", require("./organization.routes"));
 
-// Organization members
+// ================= ORGANIZATION MEMBERS =================
 router.use("/", require("./organizationMembers.routes"));
 
-// Projects
+// ================= PROJECTS =================
 router.use("/", require("./project.routes"));
 
-// Tasks
+// ================= TASKS =================
 router.use("/", require("./task.routes"));
 
-// Comments
+// ================= COMMENTS =================
 router.use("/", require("./comment.routes"));
 
-// Activities
+// ================= ACTIVITIES =================
 router.use("/", require("./activity.routes"));
 
-// Notifications
+// ================= NOTIFICATIONS =================
 router.use("/notifications", require("./notification.routes"));
 
-// Plans
+// ================= PLANS =================
 router.use("/plans", require("./plan.routes"));
 
-// Subscriptions
+// ================= SUBSCRIPTIONS =================
 router.use("/", require("./subscription.routes"));
 
-// Invitations
+// ================= INVITATIONS =================
 router.use("/", require("./invitation.routes"));
 
+// ================= CHATBOT =================
 router.use("/chatbot", require("./chatbot.routes"));
-console.log("Chatbot routes registered");
-
-
 
 module.exports = router;

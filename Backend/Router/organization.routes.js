@@ -7,6 +7,9 @@ const { protect } = require("../Middleware/AuthMiddleware");
 // Create organization
 router.post("/createOrg", protect, c.createOrganization);
 
+// Join organization
+router.post("/joinOrg", protect, c.joinOrganization);
+
 // Get my organizations
 router.get("/getOrg", protect, c.getMyOrganizations);
 
