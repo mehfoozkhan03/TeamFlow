@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-// import * as icon from "lucide-react";
+import * as icon from "lucide-react";
 
 import {
   Users,
@@ -157,12 +157,12 @@ const Overview = () => {
 
       {/* Sidebar */}
       <aside
-        className={`fixed left-0 top-0 z-50 flex h-screen w-[248px] flex-col border-r border-[#E9EAF1] bg-white transition-transform duration-300 lg:translate-x-0 ${
+        className={`fixed left-0 top-0 z-50 flex h-screen w-62 flex-col border-r border-[#E9EAF1] bg-white transition-transform duration-300 lg:translate-x-0 ${
           mobileMenu ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         {/* Logo */}
-        <div className="flex h-[72px] items-center gap-3 border-b border-[#F0F0F4] px-4">
+        <div className="flex h-18 items-center gap-3 border-b border-[#F0F0F4] px-4">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#7629F6] text-white shadow-lg shadow-purple-200">
             <Users size={20} />
           </div>
@@ -250,10 +250,10 @@ const Overview = () => {
       </aside>
 
       {/* Main Area */}
-      <div className="min-h-screen lg:ml-[248px]">
+      <div className="min-h-screen lg:ml-62">
 
         {/* Top Navbar */}
-        <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between border-b border-[#E9EAF1] bg-white px-4 sm:px-7">
+        <header className="sticky top-0 z-30 flex h-18 items-center justify-between border-b border-[#E9EAF1] bg-white px-4 sm:px-7">
 
           <div className="flex items-center gap-3">
             <button
@@ -277,7 +277,7 @@ const Overview = () => {
           <div className="flex items-center gap-2 sm:gap-3">
 
             {/* Search */}
-            <div className="hidden h-9 w-[260px] items-center gap-2 rounded-xl border border-[#E9EAF1] bg-[#F9FAFC] px-3 md:flex">
+            <div className="hidden h-9 w-65 items-center gap-2 rounded-xl border border-[#E9EAF1] bg-[#F9FAFC] px-3 md:flex">
               <Search size={16} className="text-gray-400" />
               <input
                 placeholder="Search projects, tasks, members..."
@@ -547,7 +547,7 @@ const Overview = () => {
                 </button>
               </div>
 
-              <div className="flex min-h-[250px] flex-col items-center justify-center rounded-2xl border border-[#E9EAF0] bg-white p-6 text-center shadow-sm">
+              <div className="flex min-h-62.5 flex-col items-center justify-center rounded-2xl border border-[#E9EAF0] bg-white p-6 text-center shadow-sm">
 
                 <div className="relative mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-purple-100 bg-[#F7F1FF] text-[#7629F6]">
                   <FolderKanban size={25} />
@@ -610,7 +610,7 @@ const Overview = () => {
                 </p>
               </div>
 
-              <div className="flex min-h-[250px] flex-col items-center justify-center rounded-2xl border border-[#E9EAF0] bg-white p-6 text-center shadow-sm">
+              <div className="flex min-h-62.5 flex-col items-center justify-center rounded-2xl border border-[#E9EAF0] bg-white p-6 text-center shadow-sm">
 
                 <div className="relative mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-purple-100 bg-[#F7F1FF] text-[#7629F6]">
                   <CalendarDays size={25} />
@@ -643,7 +643,7 @@ const Overview = () => {
                 </p>
               </div>
 
-              <div className="flex min-h-[180px] flex-col items-center justify-center rounded-2xl border border-[#E9EAF0] bg-white p-6 text-center shadow-sm">
+              <div className="flex min-h-45 flex-col items-center justify-center rounded-2xl border border-[#E9EAF0] bg-white p-6 text-center shadow-sm">
 
                 <div className="relative mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-purple-100 bg-[#F7F1FF] text-[#7629F6]">
                   <CircleCheck size={25} />
@@ -678,7 +678,7 @@ const Overview = () => {
                 </p>
               </div>
 
-              <div className="min-h-[180px] rounded-2xl border border-[#E9EAF0] bg-white p-4 shadow-sm">
+              <div className="min-h-45 rounded-2xl border border-[#E9EAF0] bg-white p-4 shadow-sm">
 
                 <div className="flex items-start gap-3 border-b border-[#EDF0F4] pb-6">
 
@@ -731,7 +731,7 @@ const Overview = () => {
             </div>
 
             <div className="overflow-x-auto rounded-2xl border border-[#E9EAF0] bg-white">
-              <table className="w-full min-w-[850px] text-left">
+              <table className="w-full min-w-212.5 text-left">
                 <thead className="border-b border-[#EDF0F4] bg-[#FAFAFC]">
                   <tr className="text-[9px] font-bold tracking-wider text-[#929BAD]">
                     <th className="px-5 py-4">MEMBER</th>
@@ -835,7 +835,7 @@ const Overview = () => {
 
       {/* Invite Members Modal */}
       {showInvite && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#10172A]/50 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-100 flex items-center justify-center bg-[#10172A]/50 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
 
             <div className="mb-5 flex items-center justify-between">
@@ -891,7 +891,7 @@ const Overview = () => {
 
       {/* Create Project Modal */}
       {showProject && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#10172A]/50 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-100 flex items-center justify-center bg-[#10172A]/50 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
 
             <div className="mb-5 flex items-center justify-between">
