@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+import { createTeamService } from "../../Services/TeamServices";
 import {
   Users,
   ArrowRight,
@@ -17,34 +18,46 @@ const CreateTeam = ({ orgId, onClose, onSuccess }) => {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  
   const handleSubmit = async (e) => {
-    e.preventDefault();
+  e.preventDefault();
 
-    if (!teamData.teamName.trim()) {
-      setError("Please enter your team name.");
-      return;
+  if (!teamData.teamName.trim()) {
+    setError("Please enter your team name.");
+    return;
+  }
+
+  if (!teamData.projectName.trim()) {
+    setError("Please enter your project name.");
+    return;
+  }
+
+  try {
+    setLoading(true);
+    setError("");
+
+    const response = await createTeamService(orgId, {
+      teamName: teamData.teamName.trim(),
+      description: teamData.description.trim(),
+      projectName: teamData.projectName.trim(),
+    });
+
+    if (response.success) {
+      onSuccess?.(response.team);
+      onClose();
     }
 
-    try {
-      setLoading(true);
-      setError("");
+  } catch (err) {
+    console.error("Create Team API Error:", err.response?.data || err);
+    setError(
+      err.response?.data?.message ||
+      "Failed to create team."
+    );
+  } finally {
+    setLoading(false);
+  }
+};
 
-      // TODO: Connect your Create Team API here.
-      console.log("Create team:", {
-        organizationId: orgId,
-        ...teamData,
-      });
-
-      // Do not report success until the API succeeds.
-      setError("Create Team API is not connected yet.");
-    } catch (err) {
-      setError(
-        err.response?.data?.message || "Failed to create team."
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
 
   return (
     <div
@@ -140,16 +153,11 @@ const CreateTeam = ({ orgId, onClose, onSuccess }) => {
                 className="absolute left-4 top-1/2 -translate-y-1/2 text-purple-400"
               />
 
-              <input
-                type="text"
-                maxLength={120}
-                value={teamData.projectName}
-                onChange={(e) =>
-                  setTeamData({ ...teamData, projectName: e.target.value })
-                }
-                placeholder="e.g. TeamFlow Website"
-                className="w-full rounded-[18px] border border-slate-700 bg-[#222633] py-4 pl-11 pr-4 text-sm outline-none focus:border-purple-500"
-              />
+                    <input type="text" required maxLength={120} value={teamData.projectName} 
+                    onChange={(e)=> {setTeamData({...teamData,projectName: e.target.value,}); setError("")}}
+                           placeholder="e.g. TeamFlow Website"
+                            className="w-full rounded-[18px] border border-slate-700 bg-[#222633] py-4 pl-11 pr-4 text-sm outline-none focus:border-purple-500"
+                    />
             </div>
           </div>
 

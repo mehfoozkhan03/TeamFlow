@@ -5,10 +5,17 @@ import { useLocation } from "react-router-dom";
 export const Topbar = ({
   role = "member",
   teamName = "Nova Studio",
+  organizationName = "My Organization",
   user = {},
   onInviteClick,
 }) => {
   const location = useLocation();
+
+  const isOwner = role === "owner";
+
+  const workspaceName = isOwner
+    ? organizationName
+    : teamName;
 
   const pageName = location.pathname
     .split("/")
@@ -25,25 +32,36 @@ export const Topbar = ({
 
   const initials = fullName
     .split(" ")
+    .filter(Boolean)
     .map((word) => word[0])
     .join("")
     .slice(0, 2)
     .toUpperCase();
 
+  const roleLabel = {
+    owner: "Organization Owner",
+    leader: "Team Leader",
+    member: "Team Member",
+  }[role] || "Team Member";
+
   return (
     <header className="sticky top-0 z-30 flex h-[77px] items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 sm:px-8">
 
       {/* Breadcrumb */}
-      <div className="hidden items-center gap-3 text-sm sm:flex">
-        <span className="text-slate-400">Workspace</span>
+      <div className="hidden min-w-0 items-center gap-3 text-sm sm:flex">
+        <span className="shrink-0 text-slate-400">
+          Workspace
+        </span>
 
         <span className="text-slate-300">/</span>
 
-        <span className="text-slate-400">{teamName}</span>
+        <span className="max-w-[160px] truncate text-slate-400">
+          {workspaceName}
+        </span>
 
         <span className="text-slate-300">/</span>
 
-        <span className="font-semibold capitalize text-slate-800">
+        <span className="truncate font-semibold capitalize text-slate-800">
           {title}
         </span>
       </div>
@@ -53,11 +71,18 @@ export const Topbar = ({
 
         {/* Search */}
         <div className="hidden w-64 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 md:flex">
-          <Search size={17} className="shrink-0 text-slate-400" />
+          <Search
+            size={17}
+            className="shrink-0 text-slate-400"
+          />
 
           <input
             type="search"
-            placeholder="Search tasks and projects..."
+            placeholder={
+              isOwner
+                ? "Search organization..."
+                : "Search tasks and projects..."
+            }
             className="w-full min-w-0 bg-transparent text-xs outline-none placeholder:text-slate-400"
           />
         </div>
@@ -73,8 +98,8 @@ export const Topbar = ({
           <span className="absolute right-2 top-2 h-2 w-2 rounded-full border border-white bg-purple-600" />
         </button>
 
-        {/* Invite Members - Leader only */}
-        {role === "leader" && (
+        {/* Invite Members */}
+        {(role === "owner" || role === "leader") && (
           <button
             type="button"
             onClick={onInviteClick}
@@ -85,7 +110,7 @@ export const Topbar = ({
           </button>
         )}
 
-        {/* User Avatar */}
+        {/* User Profile */}
         <button
           type="button"
           className="flex shrink-0 items-center gap-2"
@@ -99,8 +124,8 @@ export const Topbar = ({
               {fullName}
             </p>
 
-            <p className="text-[10px] capitalize text-slate-400">
-              {role === "leader" ? "Team Leader" : "Member"}
+            <p className="text-[10px] text-slate-400">
+              {roleLabel}
             </p>
           </div>
         </button>

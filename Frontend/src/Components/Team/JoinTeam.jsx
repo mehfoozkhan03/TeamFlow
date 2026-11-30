@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+import { joinTeamService } from "../../Services/TeamServices";
 import {
   Link2,
   ArrowRight,
@@ -12,33 +13,39 @@ const JoinTeam = ({ orgId, onClose, onSuccess }) => {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
 
-    if (!inviteCode.trim()) {
-      setError("Please enter your team invitation code.");
-      return;
+const handleSubmit = async (e) => {
+  e.preventDefault();
+
+  if (!inviteCode.trim()) {
+    setError("Please enter your team invitation code.");
+    return;
+  }
+
+  try {
+    setLoading(true);
+    setError("");
+
+    const response = await joinTeamService(
+      orgId,
+      inviteCode.trim().toUpperCase()
+    );
+
+    if (response.success) {
+      onSuccess?.(response.team);
+      onClose();
     }
 
-    try {
-      setLoading(true);
-      setError("");
+  } catch (err) {
+    setError(
+      err.response?.data?.message ||
+      "Failed to join team."
+    );
+  } finally {
+    setLoading(false);
+  }
+};
 
-      // TODO: Connect your Join Team API here.
-      console.log("Join team:", {
-        organizationId: orgId,
-        inviteCode: inviteCode.trim().toUpperCase(),
-      });
-
-      setError("Join Team API is not connected yet.");
-    } catch (err) {
-      setError(
-        err.response?.data?.message || "Failed to join team."
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
 
   return (
     <div

@@ -9,6 +9,8 @@ import "driver.js/dist/driver.css";
 import CreateOrganization from "../Components/Organization/CreateOrganization";
 import JoinOrganization from "../Components/Organization/JoinOrganization";
 
+import { getMyOrganizations } from "../Services/OrganizationServices";
+
 import {
   ArrowRight,
   CircleCheck,
@@ -22,6 +24,117 @@ export const Home = () => {
   const navigate = useNavigate();
 
   const [activeModal, setActiveModal] = useState(null);
+  const [checkingOrganizations, setCheckingOrganizations] = useState(true);
+
+  // ================= CHECK USER ORGANIZATIONS =================
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const checkUserOrganizations = async () => {
+      try {
+        const response = await getMyOrganizations();
+
+        console.log("My Organizations Response:", response.data);
+
+        const payload = response.data;
+
+        const organizations = Array.isArray(payload?.organizations)
+          ? payload.organizations
+          : Array.isArray(payload?.data?.organizations)
+            ? payload.data.organizations
+            : Array.isArray(payload?.data)
+              ? payload.data
+              : [];
+
+        // Find an organization owned by the logged-in user
+        const ownedOrganization = organizations.find((item) => {
+          const organization =
+            item.organization || item.org || item;
+
+          const membership =
+            item.membership ||
+            item.member ||
+            item.organizationMember ||
+            item;
+
+          const role = (
+            membership.role ||
+            item.role ||
+            organization.role ||
+            ""
+          ).toLowerCase();
+
+          return role === "owner";
+        });
+
+        if (ownedOrganization && isMounted) {
+          const organization =
+            ownedOrganization.organization ||
+            ownedOrganization.org ||
+            ownedOrganization;
+
+          const orgId =
+            organization._id ||
+            ownedOrganization.organizationId ||
+            ownedOrganization.orgId;
+
+          if (orgId) {
+            navigate(`/org/${orgId}/overview`, {
+              replace: true,
+            });
+            return;
+          }
+        }
+      } catch (error) {
+        console.error(
+          "Fetch organizations error:",
+          error.response?.data || error
+        );
+      } finally {
+        if (isMounted) {
+          setCheckingOrganizations(false);
+        }
+      }
+    };
+
+    checkUserOrganizations();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [navigate]);
+
+  // ================= MODAL ESCAPE HANDLER =================
+  // IMPORTANT: Keep this before the loading condition.
+
+  useEffect(() => {
+    if (!activeModal) return;
+
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        setActiveModal(null);
+      }
+    };
+
+    document.addEventListener("keydown", handleEscape);
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+      document.body.style.overflow = "";
+    };
+  }, [activeModal]);
+
+  // ================= LOADING =================
+
+  if (checkingOrganizations) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-white">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-purple-600 border-t-transparent" />
+      </div>
+    );
+  }
 
   // ================= DRIVER JS TOUR =================
 
@@ -84,26 +197,6 @@ export const Home = () => {
     driverObj.drive();
   };
 
-  // ================= MODAL ESCAPE HANDLER =================
-
-  useEffect(() => {
-    if (!activeModal) return;
-
-    const handleEscape = (e) => {
-      if (e.key === "Escape") {
-        setActiveModal(null);
-      }
-    };
-
-    document.addEventListener("keydown", handleEscape);
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      document.removeEventListener("keydown", handleEscape);
-      document.body.style.overflow = "";
-    };
-  }, [activeModal]);
-
   // ================= CLOSE MODAL =================
 
   const closeModal = () => {
@@ -120,8 +213,9 @@ export const Home = () => {
 
     setActiveModal(null);
 
-    // Navigate to organization dashboard
-    navigate(`/org/${orgId}`);
+    navigate(`/org/${orgId}/overview`, {
+      replace: true,
+    });
   };
 
   // ================= UI =================
@@ -347,4 +441,3 @@ export const Home = () => {
     </main>
   );
 };
-

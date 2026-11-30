@@ -28,7 +28,7 @@ const TeamOnboarding = () => {
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div className="absolute -top-40 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-indigo-900/10 blur-[120px]" />
 
-        <div className="absolute right-0 top-[34rem] h-80 w-80 rounded-full bg-indigo-500/10 blur-[110px]" />
+        <div className="absolute right-0 top-136 h-80 w-80 rounded-full bg-indigo-500/10 blur-[110px]" />
       </div>
 
       <div className="relative mx-auto max-w-7xl px-5 py-12 sm:px-8 lg:px-12 lg:py-16">
@@ -60,7 +60,7 @@ const TeamOnboarding = () => {
             {/* Create Team */}
             <div className="rounded-3xl border border-[#e9defe] bg-[#f7f2ff] p-8 transition hover:-translate-y-1 hover:shadow-xl">
 
-              <div className="flex h-[52px] w-[52px] items-center justify-center rounded-2xl bg-[#7c2cf5] text-white">
+              <div className="flex h-13 w-13 items-center justify-center rounded-2xl bg-[#7c2cf5] text-white">
                 <Users size={23} />
               </div>
 
@@ -95,7 +95,7 @@ const TeamOnboarding = () => {
             {/* Join Team */}
             <div className="rounded-3xl border border-[#f0edf5] bg-white p-8 transition hover:-translate-y-1 hover:shadow-xl">
 
-              <div className="flex h-[52px] w-[52px] items-center justify-center rounded-2xl bg-[#f1e7ff] text-[#8b3df5]">
+              <div className="flex h-13 w-13 items-center justify-center rounded-2xl bg-[#f1e7ff] text-[#8b3df5]">
                 <UserRoundPlus size={23} />
               </div>
 
@@ -137,7 +137,10 @@ const TeamOnboarding = () => {
         <CreateTeam
           orgId={orgId}
           onClose={closeModal}
-          onSuccess={closeModal}
+          onSuccess={(team)=>{
+            console.log("created Team:", team);
+            closeModal();
+          }}
         />
       )}
 
@@ -146,7 +149,10 @@ const TeamOnboarding = () => {
         <JoinTeam
           orgId={orgId}
           onClose={closeModal}
-          onSuccess={closeModal}
+          onSuccess={(team)=>{
+            console.log("joined Team:", team);
+            closeModal();
+          }}
         />
       )}
 
