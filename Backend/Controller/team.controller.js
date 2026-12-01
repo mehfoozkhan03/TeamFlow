@@ -337,31 +337,101 @@ exports.getOrganizationTeams = async (req, res) => {
  // GET /api/teams/my-teams
  // =====================================
 
+
+
+
 exports.getMyTeams = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user?._id || req.user?.id || req.user?.userId;
 
-    if (!userId) {
+    if (!userId || !mongoose.isValidObjectId(userId)) {
       return res.status(401).json({
         success: false,
         message: "Authentication required.",
       });
     }
 
+    // Find organizations where the logged-in user is active
+    const activeMemberships = await Membership.find({
+      user: userId,
+      status: "active",
+    })
+      .select("organization")
+      .lean();
+
+    const organizationIds = activeMemberships.map(
+      (membership) => membership.organization
+    );
+
+    if (organizationIds.length === 0) {
+      return res.status(200).json({
+        success: true,
+        total: 0,
+        teams: [],
+      });
+    }
+
+    // Find teams where the logged-in user is still a team member
     const teams = await Team.find({
+      organizationId: { $in: organizationIds },
       "members.user": userId,
     })
-      .select("teamName description projectName organizationId leader createdAt")
+      .select(
+        "teamName description projectName organizationId leader members createdAt"
+      )
       .populate("organizationId", "name")
       .populate("leader", "name email")
-      .sort({ createdAt: -1 });
+      .populate("members.user", "name email avatar")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    // Find all active organization memberships for these organizations
+    const activeOrganizationMembers = await Membership.find({
+      organization: { $in: organizationIds },
+      status: "active",
+    })
+      .select("organization user")
+      .lean();
+
+    // Build active-user lookup by organization
+    const activeUsersByOrganization = new Map();
+
+    for (const membership of activeOrganizationMembers) {
+      const orgId = membership.organization.toString();
+      const memberId = membership.user.toString();
+
+      if (!activeUsersByOrganization.has(orgId)) {
+        activeUsersByOrganization.set(orgId, new Set());
+      }
+
+      activeUsersByOrganization.get(orgId).add(memberId);
+    }
+
+    // Remove stale team members who no longer have active
+    // organization membership
+    const filteredTeams = teams.map((team) => {
+      const orgId = team.organizationId._id.toString();
+
+      const activeUserIds =
+        activeUsersByOrganization.get(orgId) || new Set();
+
+      return {
+        ...team,
+        members: (team.members || []).filter((member) => {
+          const memberId =
+            member.user?._id?.toString() ||
+            member.user?.toString();
+
+          return memberId && activeUserIds.has(memberId);
+        }),
+      };
+    });
 
     return res.status(200).json({
       success: true,
-      total: teams.length,
-      teams,
+      total: filteredTeams.length,
+      teams: filteredTeams,
     });
-
   } catch (error) {
     console.error("Get My Teams Error:", error);
 
@@ -371,4 +441,6 @@ exports.getMyTeams = async (req, res) => {
     });
   }
 };
+
+
 

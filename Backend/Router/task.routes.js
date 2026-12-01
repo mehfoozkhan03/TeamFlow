@@ -46,6 +46,12 @@ router.patch(
   c.updateAssignees
 );
 
+// List all organization tasks
+router.get(
+  "/organizations/:organizationId/tasks",
+  protect,
+  c.listOrganizationTasks
+);
 
 router.get(
   "/organizations/:organizationId/my-tasks",

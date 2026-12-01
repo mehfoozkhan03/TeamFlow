@@ -2,6 +2,7 @@
 const mongoose = require("mongoose");
 
 const OrganizationMember = require("../Model/organizationMembers.model");
+const Team = require("../Model/team.model");
 
 const getActiveMembership = async (organizationId, userId) => {
   return OrganizationMember.findOne({
@@ -220,23 +221,51 @@ exports.updateMemberRole = async (req, res) => {
 
 // REMOVE MEMBER
 // DELETE /organizations/:organizationId/members/:memberId
+
+// REMOVE MEMBER
+// DELETE /api/organizations/:organizationId/members/:memberId
+
+
+
 exports.removeMember = async (req, res) => {
   try {
     const { organizationId, memberId } = req.params;
 
-    if (!validId(organizationId) || !validId(memberId)) {
+    const userId =
+      req.user?._id ||
+      req.user?.id ||
+      req.user?.userId;
+
+    console.log("========== REMOVE MEMBER REQUEST ==========");
+    console.log("Organization ID:", organizationId);
+    console.log("Target Member ID:", memberId);
+    console.log("Authenticated User ID:", userId);
+
+    // Validate IDs
+    if (
+      !validId(organizationId) ||
+      !validId(memberId)
+    ) {
       return res.status(400).json({
         success: false,
         message: "Invalid organization or member ID",
       });
     }
 
+    if (!userId || !validId(userId)) {
+      return res.status(401).json({
+        success: false,
+        message: "Authenticated user ID is missing or invalid",
+      });
+    }
+
+    // Verify current user's active organization membership
     const currentMember = await getActiveMembership(
       organizationId,
-      req.user._id
+      userId
     );
 
-    // Only owner can remove members
+    // Only organization owner can remove members
     if (!currentMember || currentMember.role !== "owner") {
       return res.status(403).json({
         success: false,
@@ -244,6 +273,7 @@ exports.removeMember = async (req, res) => {
       });
     }
 
+    // Find target organization membership
     const targetMember = await OrganizationMember.findOne({
       _id: memberId,
       organization: organizationId,
@@ -256,6 +286,7 @@ exports.removeMember = async (req, res) => {
       });
     }
 
+    // Prevent owner removal
     if (targetMember.role === "owner") {
       return res.status(403).json({
         success: false,
@@ -263,15 +294,47 @@ exports.removeMember = async (req, res) => {
       });
     }
 
+    const targetUserId = targetMember.user;
+
+    // Remove target user from all teams in this organization
+    const teamUpdate = await Team.updateMany(
+      {
+        organizationId: organizationId,
+      },
+      {
+        $pull: {
+          members: {
+            user: targetUserId,
+          },
+        },
+      }
+    );
+
+    console.log("Team memberships updated:", {
+      matchedTeams: teamUpdate.matchedCount,
+      modifiedTeams: teamUpdate.modifiedCount,
+    });
+
+    // Delete organization membership ONCE
     await OrganizationMember.deleteOne({
       _id: targetMember._id,
       organization: organizationId,
     });
 
+    console.log("MEMBER REMOVED SUCCESSFULLY:", {
+      memberId,
+      userId: targetUserId,
+    });
+
+    console.log("==========================================");
+
     return res.status(200).json({
       success: true,
       message: "Member removed successfully",
+      removedMemberId: memberId,
+      removedTeamMemberships: teamUpdate.modifiedCount,
     });
+
   } catch (error) {
     console.error("Remove member error:", error);
 
@@ -281,6 +344,7 @@ exports.removeMember = async (req, res) => {
     });
   }
 };
+
 
 // LEAVE ORGANIZATION
 // DELETE /organizations/:organizationId/leave

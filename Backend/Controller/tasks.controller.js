@@ -1258,3 +1258,73 @@ exports.listMyOrganizationTasks = async (req, res) => {
     });
   }
 };
+
+
+// --------------------------------------------------
+// LIST ALL ORGANIZATION TASKS
+// GET /organizations/:organizationId/tasks
+// --------------------------------------------------
+
+exports.listOrganizationTasks = async (req, res) => {
+  try {
+    const { organizationId } = req.params;
+    const userId = req.user._id;
+
+    if (!isValidId(organizationId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid organization ID",
+      });
+    }
+
+    const organization = await getOrganization(organizationId);
+
+    if (!organization) {
+      return res.status(404).json({
+        success: false,
+        message: "Organization not found or inactive",
+      });
+    }
+
+    const membership = await getMembership(
+      organizationId,
+      userId
+    );
+
+    if (!membership) {
+      return res.status(403).json({
+        success: false,
+        message: "Organization membership required",
+      });
+    }
+
+    const tasks = await Task.find({
+      organization: organizationId,
+    })
+      .populate("project", "name key visibility owner members")
+      .populate("createdBy", "name email")
+      .populate("assignees", "name email")
+      .sort({ dueDate: 1, createdAt: -1 })
+      .lean();
+
+    // Exclude tasks from inaccessible private projects.
+    const accessibleTasks = tasks.filter(
+      (task) =>
+        task.project &&
+        canAccessProject(task.project, userId)
+    );
+
+    return res.status(200).json({
+      success: true,
+      total: accessibleTasks.length,
+      tasks: accessibleTasks,
+    });
+  } catch (error) {
+    console.error("List Organization Tasks:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch organization tasks",
+    });
+  }
+};

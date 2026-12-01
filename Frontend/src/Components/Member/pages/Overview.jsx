@@ -16,6 +16,8 @@ import { StatisticCard } from "../components/StatisticCard";
 import { WelcomeBanner } from "../components/WelcomeBanner";
 import { TaskTable } from "../components/TaskTable";
 
+import { OrganizationAccessDenied } from "../OrganizationAccessDenied";
+
 import {
   getMyOrganizationTasks,
   updateMemberTask,
@@ -109,6 +111,7 @@ export const MemberDashboard = () => {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [accessDenied, setAccessDenied] = useState(false);
   const [updatingTask, setUpdatingTask] = useState(null);
 
   const cardStyle = isDark
@@ -134,6 +137,7 @@ export const MemberDashboard = () => {
     try {
       setLoading(true);
       setError("");
+      setAccessDenied(false);
 
       const [taskResponse, projectResponse, activityResponse] =
         await Promise.all([
@@ -163,9 +167,24 @@ export const MemberDashboard = () => {
         err.response?.data || err
       );
 
+      const statusCode = err.response?.status;
+      const message = err.response?.data?.message || "";
+
+      // A removed or inactive organization member must not see dashboard data.
+      if (
+        statusCode === 403 &&
+        message.toLowerCase().includes("active member of this organization")
+      ) {
+        setAccessDenied(true);
+        setTasks([]);
+        setProjects([]);
+        setActivities([]);
+        setError("");
+        return;
+      }
+
       setError(
-        err.response?.data?.message ||
-          "Failed to load dashboard information."
+        message || "Failed to load dashboard information."
       );
     } finally {
       setLoading(false);
@@ -175,6 +194,11 @@ export const MemberDashboard = () => {
   useEffect(() => {
     fetchDashboardData();
   }, [fetchDashboardData]);
+
+  // Show the access-denied page instead of the organization dashboard.
+  if (accessDenied) {
+    return <OrganizationAccessDenied />;
+  }
 
   // Calculate task statistics.
   const taskCounts = {

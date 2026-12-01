@@ -24,3 +24,12 @@ export const getMyOrganizations = async () => {
   const response = await ApiCall.get("/organizations/getOrg");
   return response.data;
 };
+
+
+export const getOrganizationDashboard = async (organizationId) => {
+  const response = await ApiCall.get(
+    `/organizations/${organizationId}/dashboard`
+  );
+
+  return response.data;
+};
