@@ -1,6 +1,6 @@
 const router = require("express").Router();
 
-const c = require("../Controller/activities.Controller");
+const c = require("../Controller/activities.controller");
 const { protect } = require("../Middleware/AuthMiddleware");
 
 // Get organization activities

@@ -1,5 +1,6 @@
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import {
   Activity as ActivityIcon,
   CheckCircle2,
@@ -8,53 +9,10 @@ import {
   MessageSquare,
   Search,
   UserPlus,
+  RefreshCw,
 } from "lucide-react";
 
-
-
-// Sample team activity data using the five updated team members.
-const events = [
-  {
-    person: "Abhishek",
-    action: "completed",
-    subject: "Database Schema Design",
-    detail: "Mobile Application",
-    time: "12 min ago",
-    type: "completed",
-  },
-  {
-    person: "Manish",
-    action: "was assigned",
-    subject: "Build Login Page UI",
-    detail: "TeamFlow Website",
-    time: "38 min ago",
-    type: "task",
-  },
-  {
-    person: "Shivam",
-    action: "updated",
-    subject: "API Integration",
-    detail: "In Progress",
-    time: "1 hr ago",
-    type: "updated",
-  },
-  {
-    person: "Sneha",
-    action: "commented on",
-    subject: "Dashboard Design",
-    detail: "“I’ve added the new responsive states.”",
-    time: "2 hrs ago",
-    type: "comment",
-  },
-  {
-    person: "Aditya",
-    action: "announced",
-    subject: "Mobile Application v2",
-    detail: "New project",
-    time: "Yesterday, 4:32 PM",
-    type: "project",
-  },
-];
+import { getMemberActivities } from "../../../Services/MemberServices";
 
 const icons = {
   completed: CheckCircle2,
@@ -65,81 +23,247 @@ const icons = {
   member: UserPlus,
 };
 
-// Displays team activities with search and category filtering.
+const getActivityType = (activity) => {
+  const value = String(
+    activity.type || activity.action || activity.eventType || ""
+  ).toLowerCase();
+
+  if (value.includes("complet")) return "completed";
+  if (value.includes("assign") || value.includes("task")) return "task";
+  if (value.includes("comment")) return "comment";
+  if (value.includes("project")) return "project";
+  if (value.includes("member") || value.includes("join")) return "member";
+  if (value.includes("updat") || value.includes("status")) return "updated";
+
+  return "updated";
+};
+
+const getRelativeTime = (date) => {
+  if (!date) return "";
+
+  const timestamp = new Date(date).getTime();
+
+  if (Number.isNaN(timestamp)) return "";
+
+  const seconds = Math.floor((Date.now() - timestamp) / 1000);
+
+  if (seconds < 60) return "Just now";
+
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} min ago`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hr ago`;
+
+  const days = Math.floor(hours / 24);
+  if (days === 1) return "Yesterday";
+
+  if (days < 7) return `${days} days ago`;
+
+  return new Date(date).toLocaleDateString();
+};
+
+const getActivityPerson = (activity) => {
+  const actor = activity.actor || activity.user || activity.createdBy;
+
+  if (typeof actor === "string") return "Team Member";
+
+  return (
+    actor?.name ||
+    actor?.fullName ||
+    actor?.username ||
+    actor?.email ||
+    "Team Member"
+  );
+};
+
+const getActivitySubject = (activity) => {
+  return (
+    activity.subject ||
+    activity.resourceName ||
+    activity.metadata?.title ||
+    activity.task?.title ||
+    activity.project?.name ||
+    activity.entity?.name ||
+    activity.entity?.title ||
+    "an item"
+  );
+};
+
+const getActivityDetail = (activity) => {
+  return (
+    activity.detail ||
+    activity.description ||
+    activity.metadata?.description ||
+    activity.metadata?.status ||
+    activity.message ||
+    ""
+  );
+};
+
+const getActivityAction = (activity) => {
+  return (
+    activity.description ||
+    activity.action ||
+    activity.message ||
+    "performed an action on"
+  );
+};
+
 export const Activity = () => {
+  const { organizationId } = useOutletContext() || {};
+
+  const [activities, setActivities] = useState([]);
   const [filter, setFilter] = useState("All activity");
   const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const filtered = events.filter(
-    (event) =>
-      (filter === "All activity" || event.type === filter) &&
-      `${event.person} ${event.subject} ${event.detail}`
-        .toLowerCase()
-        .includes(search.toLowerCase())
-  );
+  const fetchActivities = useCallback(async () => {
+    if (!organizationId) {
+      setActivities([]);
+      setLoading(false);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError("");
+
+      const response = await getMemberActivities(organizationId);
+
+      const activityData = response?.data;
+
+      setActivities(Array.isArray(activityData) ? activityData : []);
+    } catch (err) {
+      console.error("Failed to fetch activities:", err);
+
+      setError(
+        err.response?.data?.message || "Failed to load team activities."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [organizationId]);
+
+  useEffect(() => {
+    fetchActivities();
+  }, [fetchActivities]);
+
+  const filteredActivities = useMemo(() => {
+    return activities.filter((activity) => {
+      const type = getActivityType(activity);
+
+      const matchesFilter =
+        filter === "All activity" || type === filter;
+
+      const searchableText = [
+        getActivityPerson(activity),
+        getActivitySubject(activity),
+        getActivityDetail(activity),
+        getActivityAction(activity),
+      ]
+        .join(" ")
+        .toLowerCase();
+
+      const matchesSearch = searchableText.includes(
+        search.toLowerCase()
+      );
+
+      return matchesFilter && matchesSearch;
+    });
+  }, [activities, filter, search]);
 
   return (
     <div className="min-h-screen bg-[#f7f8fc]">
+      <main className="p-[30px] max-md:p-4">
+        <h1 className="text-[30px] font-medium text-slate-900">
+          Team Activity
+        </h1>
 
-        <main className="p-[30px] max-md:p-4">
-          <h1 className="text-[30px] font-medium text-slate-900">
-            Team Activity
-          </h1>
+        <p className="mt-2 text-sm text-slate-500">
+          See the latest updates and actions from your team.
+        </p>
 
-          <p className="mt-2 text-sm text-slate-500">
-            See the latest updates and actions from your team.
-          </p>
+        <section className="mt-7 rounded-2xl border border-slate-200 bg-white p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-5">
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900">
+                Recent Team Activity
+              </h2>
 
-          <section className="mt-7 rounded-2xl border border-slate-200 bg-white p-6">
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-5">
-              <div>
-                <h2 className="text-lg font-semibold text-slate-900">
-                  Recent Team Activity
-                </h2>
-
-                <p className="mt-1 text-xs text-slate-400">
-                  Latest updates from DevSquad.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap gap-3">
-                <div className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-slate-400">
-                  <Search size={16} />
-
-                  <input
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search activity..."
-                    className="w-36 text-xs outline-none"
-                  />
-                </div>
-
-                <select
-                  value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
-                  className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-600 outline-none"
-                >
-                  <option>All activity</option>
-                  <option value="completed">Completed</option>
-                  <option value="task">Task assigned</option>
-                  <option value="updated">Status updated</option>
-                  <option value="comment">Comments</option>
-                  <option value="project">Projects</option>
-                  <option value="member">Members</option>
-                </select>
-              </div>
+              <p className="mt-1 text-xs text-slate-400">
+                Latest updates from your team.
+              </p>
             </div>
 
-            <div className="mt-6 space-y-6">
-              {filtered.map((event, index) => {
-                const Icon = icons[event.type];
+            <div className="flex flex-wrap gap-3">
+              <div className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-slate-400">
+                <Search size={16} />
+
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search activity..."
+                  className="w-36 text-xs outline-none"
+                />
+              </div>
+
+              <select
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-600 outline-none"
+              >
+                <option value="All activity">All activity</option>
+                <option value="completed">Completed</option>
+                <option value="task">Task assigned</option>
+                <option value="updated">Status updated</option>
+                <option value="comment">Comments</option>
+                <option value="project">Projects</option>
+                <option value="member">Members</option>
+              </select>
+
+              <button
+                onClick={fetchActivities}
+                disabled={loading}
+                className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+              >
+                <RefreshCw
+                  size={14}
+                  className={loading ? "animate-spin" : ""}
+                />
+                Refresh
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-6 space-y-6">
+            {loading ? (
+              <div className="py-12 text-center text-sm text-slate-400">
+                Loading activities...
+              </div>
+            ) : error ? (
+              <div className="py-10 text-center">
+                <p className="text-sm text-red-500">{error}</p>
+
+                <button
+                  onClick={fetchActivities}
+                  className="mt-3 text-sm font-medium text-violet-600"
+                >
+                  Try again
+                </button>
+              </div>
+            ) : filteredActivities.length > 0 ? (
+              filteredActivities.map((activity, index) => {
+                const type = getActivityType(activity);
+                const Icon = icons[type] || ActivityIcon;
 
                 return (
                   <div
-                    key={`${event.person}-${event.subject}`}
+                    key={activity._id || activity.id || index}
                     className="relative flex gap-4"
                   >
-                    {index !== filtered.length - 1 && (
+                    {index !== filteredActivities.length - 1 && (
                       <span className="absolute left-[17px] top-10 h-[calc(100%+12px)] w-px bg-slate-200" />
                     )}
 
@@ -149,31 +273,34 @@ export const Activity = () => {
 
                     <div className="min-w-0 flex-1">
                       <p className="text-xs leading-5 text-slate-600">
-                        <b className="text-slate-800">{event.person}</b>{" "}
-                        {event.action}{" "}
-                        <b className="text-violet-700">{event.subject}</b>
+                        <b className="text-slate-800">
+                          {getActivityPerson(activity)}
+                        </b>{" "}
+                        {getActivityAction(activity)}{" "}
+                        <b className="text-violet-700">
+                          {getActivitySubject(activity)}
+                        </b>
                       </p>
 
                       <p className="mt-2 text-[10px] text-slate-400">
-                        {event.detail}
+                        {getActivityDetail(activity)}
                       </p>
                     </div>
 
                     <span className="whitespace-nowrap pt-1 text-[10px] text-slate-400">
-                      {event.time}
+                      {getRelativeTime(activity.createdAt)}
                     </span>
                   </div>
                 );
-              })}
-
-              {filtered.length === 0 && (
-                <p className="py-10 text-center text-sm text-slate-400">
-                  No activity found.
-                </p>
-              )}
-            </div>
-          </section>
-        </main>
-      </div>
+              })
+            ) : (
+              <p className="py-10 text-center text-sm text-slate-400">
+                No activity found.
+              </p>
+            )}
+          </div>
+        </section>
+      </main>
+    </div>
   );
 };

@@ -46,4 +46,12 @@ router.patch(
   c.updateAssignees
 );
 
+
+router.get(
+  "/organizations/:organizationId/my-tasks",
+  protect,
+  c.listMyOrganizationTasks
+);
+
+
 module.exports = router;

@@ -1,32 +1,26 @@
 
-import axios from "axios";
-
-const API = `${import.meta.env.VITE_API}/organizations`;
+import { ApiCall } from "../Api/ApiCall";
 
 // Create organization
-export const createOrganization = (data) => {
-  return axios.post(`${API}/createOrg`, data, {
-    withCredentials: true,
-  });
+export const createOrganization = async (data) => {
+  const response = await ApiCall.post("/organizations/createOrg", data);
+  return response.data;
 };
 
 // Join organization
-export const joinOrganization = (data) => {
-  return axios.post(`${API}/joinOrg`, data, {
-    withCredentials: true,
-  });
+export const joinOrganization = async (data) => {
+  const response = await ApiCall.post("/organizations/joinOrg", data);
+  return response.data;
 };
 
 // Get organization details
-export const getOrganizationById = (organizationId) => {
-  return axios.get(`${API}/${organizationId}`, {
-    withCredentials: true,
-  });
+export const getOrganizationById = async (organizationId) => {
+  const response = await ApiCall.get(`/organizations/${organizationId}`);
+  return response.data;
 };
 
 // Get logged-in user's organizations
-export const getMyOrganizations = () => {
-  return axios.get(`${API}/getOrg`, {
-    withCredentials: true,
-  });
+export const getMyOrganizations = async () => {
+  const response = await ApiCall.get("/organizations/getOrg");
+  return response.data;
 };

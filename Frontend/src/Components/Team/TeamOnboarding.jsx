@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import { useParams } from "react-router-dom";
+
 import {
   ArrowRight,
   CircleCheck,
@@ -19,6 +20,21 @@ const TeamOnboarding = () => {
 
   const closeModal = () => {
     setActiveModal(null);
+  };
+
+  // After team creation
+  const handleCreateSuccess = (team) => {
+    console.log("Created Team:", team);
+
+    // Do not close the modal here.
+    // CreateTeam displays the invitation code.
+  };
+
+  // After joining a team
+  const handleJoinSuccess = (team) => {
+    console.log("Joined Team:", team);
+
+    closeModal();
   };
 
   return (
@@ -137,10 +153,7 @@ const TeamOnboarding = () => {
         <CreateTeam
           orgId={orgId}
           onClose={closeModal}
-          onSuccess={(team)=>{
-            console.log("created Team:", team);
-            closeModal();
-          }}
+          onSuccess={handleCreateSuccess}
         />
       )}
 
@@ -149,10 +162,7 @@ const TeamOnboarding = () => {
         <JoinTeam
           orgId={orgId}
           onClose={closeModal}
-          onSuccess={(team)=>{
-            console.log("joined Team:", team);
-            closeModal();
-          }}
+          onSuccess={handleJoinSuccess}
         />
       )}
 

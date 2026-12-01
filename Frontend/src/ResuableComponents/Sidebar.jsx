@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   NavLink,
   useNavigate,
@@ -12,24 +12,21 @@ import {
   MoreHorizontal,
   Check,
   Building2,
-  Loader2,
 } from "lucide-react";
 
 import { dashboardConfig } from "../Data/dashboardConfig";
-import { getMyOrganizations } from "../Services/OrganizationServices";
 
 export const Sidebar = ({
   role = "member",
   teamName = "Nova Studio",
   organizationName = "My Organization",
+  organizations = [],
   user = {},
 }) => {
   const { orgId } = useParams();
   const navigate = useNavigate();
 
-  const [organizations, setOrganizations] = useState([]);
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [loadingOrganizations, setLoadingOrganizations] = useState(false);
 
   const config =
     dashboardConfig[role] || dashboardConfig.member;
@@ -56,75 +53,32 @@ export const Sidebar = ({
   // ================= ORGANIZATION HELPERS =================
 
   const getOrganization = (item) =>
-    item.organization || item.org || item;
+    item?.organization || item?.org || item;
 
   const getOrganizationId = (item) => {
     const organization = getOrganization(item);
 
-    return (
+    return String(
       organization?._id ||
-      item.organizationId ||
-      item.orgId ||
+      item?.organizationId ||
+      item?.orgId ||
       ""
-    ).toString();
+    );
   };
 
   const getOrganizationName = (item) => {
     const organization = getOrganization(item);
 
-    return organization?.name || "Unnamed Organization";
+    return (
+      organization?.name ||
+      "Unnamed Organization"
+    );
   };
-
-  // ================= FETCH ORGANIZATIONS =================
-
-  useEffect(() => {
-    if (!isOwner) return;
-
-    let isMounted = true;
-
-    const fetchOrganizations = async () => {
-      try {
-        setLoadingOrganizations(true);
-
-        const response = await getMyOrganizations();
-
-        const data = response.data;
-
-        const organizationList =
-          data?.organizations ||
-          data?.data?.organizations ||
-          (Array.isArray(data?.data) ? data.data : []);
-
-        if (isMounted) {
-          setOrganizations(
-            Array.isArray(organizationList)
-              ? organizationList
-              : []
-          );
-        }
-      } catch (error) {
-        console.error(
-          "Sidebar organization fetch error:",
-          error.response?.data || error
-        );
-      } finally {
-        if (isMounted) {
-          setLoadingOrganizations(false);
-        }
-      }
-    };
-
-    fetchOrganizations();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [isOwner]);
 
   // ================= CURRENT ORGANIZATION =================
 
   const currentOrganization = organizations.find(
-    (item) => getOrganizationId(item) === orgId
+    (item) => getOrganizationId(item) === String(orgId)
   );
 
   const currentOrganizationName = currentOrganization
@@ -147,7 +101,7 @@ export const Sidebar = ({
 
     setDropdownOpen(false);
 
-    if (selectedOrgId === orgId) return;
+    if (selectedOrgId === String(orgId)) return;
 
     navigate(`/org/${selectedOrgId}/overview`);
   };
@@ -244,16 +198,14 @@ export const Sidebar = ({
               </p>
             </div>
 
-            {loadingOrganizations ? (
-              <div className="flex items-center justify-center gap-2 p-5 text-sm text-slate-500">
-                <Loader2 size={16} className="animate-spin" />
-                Loading organizations...
-              </div>
-            ) : organizations.length > 0 ? (
+            {organizations.length > 0 ? (
               organizations.map((item) => {
                 const id = getOrganizationId(item);
                 const name = getOrganizationName(item);
-                const isSelected = id === orgId;
+
+                if (!id) return null;
+
+                const isSelected = id === String(orgId);
 
                 return (
                   <button

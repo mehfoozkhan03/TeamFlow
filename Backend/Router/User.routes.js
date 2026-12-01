@@ -1,6 +1,12 @@
 const express = require("express");
 
-const { Signup, Login } = require("../Controller/Users.Controller");
+const {
+  Signup,
+  Login,
+  GetMe,
+} = require("../Controller/Users.Controller");
+
+const { protect } = require("../Middleware/AuthMiddleware");
 
 const UserRoutes = express.Router();
 
@@ -14,5 +20,8 @@ UserRoutes.post("/signup", Signup);
 
 // Login
 UserRoutes.post("/login", Login);
+
+// Get logged-in user
+UserRoutes.get("/me", protect, GetMe);
 
 module.exports = { UserRoutes };

@@ -262,3 +262,113 @@ exports.joinTeam = async (req, res) => {
     });
   }
 };
+
+
+
+ // =====================================
+ // GET ORGANIZATION TEAMS
+ // GET /api/teams/:orgId
+ // =====================================
+
+exports.getOrganizationTeams = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { orgId } = req.params;
+
+    // Validate authentication
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+    }
+
+    // Validate organization ID
+    if (!mongoose.isValidObjectId(orgId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid organization ID.",
+      });
+    }
+
+    // Check organization membership
+    const membership = await Membership.findOne({
+      user: userId,
+      organization: orgId,
+      status: "active",
+    });
+
+    if (!membership) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not an active member of this organization.",
+      });
+    }
+
+    // Fetch organization teams
+    const teams = await Team.find({
+      organizationId: orgId,
+    })
+      .populate("leader", "name email")
+      .populate("members.user", "name email")
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      total: teams.length,
+      teams,
+    });
+
+  } catch (error) {
+    console.error("Get Organization Teams Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch organization teams.",
+      error: error.message,
+    });
+  }
+};
+
+
+
+ // =====================================
+ // GET LOGGED-IN USER TEAMS
+ // GET /api/teams/my-teams
+ // =====================================
+
+exports.getMyTeams = async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+    }
+
+    const teams = await Team.find({
+      "members.user": userId,
+    })
+      .select("teamName description projectName organizationId leader createdAt")
+      .populate("organizationId", "name")
+      .populate("leader", "name email")
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      total: teams.length,
+      teams,
+    });
+
+  } catch (error) {
+    console.error("Get My Teams Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch your teams.",
+    });
+  }
+};
+

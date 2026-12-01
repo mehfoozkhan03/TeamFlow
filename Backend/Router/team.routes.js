@@ -3,13 +3,17 @@ const router = require("express").Router();
 const {
   createTeam,
   joinTeam,
+  getOrganizationTeams,
+  getMyTeams,
 } = require("../Controller/team.controller");
+
 const { protect } = require("../Middleware/AuthMiddleware");
 
-// CREATE TEAM
-router.post("/:orgId/create", protect, createTeam);
+// IMPORTANT: Put this route before /:orgId
+router.get("/my-teams", protect, getMyTeams);
 
-// JOIN TEAM
+router.post("/:orgId/create", protect, createTeam);
 router.post("/:orgId/join", protect, joinTeam);
+router.get("/:orgId", protect, getOrganizationTeams);
 
 module.exports = router;

@@ -19,29 +19,98 @@ const OwnerLayout = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let isMounted = true;
+
     const fetchOrganizations = async () => {
       try {
         setLoading(true);
 
         const response = await getMyOrganizations();
 
-        const orgList = response.data?.organizations || [];
+        console.log("Organizations API Response:", response);
 
-        setOrganizations(orgList);
+        // Handle different API response structures
+        const orgList = Array.isArray(response?.organizations)
+          ? response.organizations
+          : Array.isArray(response?.data?.organizations)
+            ? response.data.organizations
+            : Array.isArray(response?.data)
+              ? response.data
+              : Array.isArray(response)
+                ? response
+                : [];
 
-        const selectedOrg = orgList.find(
-          (org) => org._id === orgId
+        console.log("Raw Organization List:", orgList);
+
+        // Normalize organization objects
+        const normalizedOrganizations = orgList
+          .map((item) => {
+            const org =
+              item.organization ||
+              item.org ||
+              item;
+
+            const organizationId =
+              org?._id ||
+              item.organizationId ||
+              item.orgId;
+
+            if (!organizationId) return null;
+
+            return {
+              ...org,
+              _id: organizationId,
+              role:
+                item.membership?.role ||
+                item.member?.role ||
+                item.organizationMember?.role ||
+                item.role ||
+                org.role ||
+                "",
+            };
+          })
+          .filter(Boolean);
+
+        console.log(
+          "Normalized Organizations:",
+          normalizedOrganizations
         );
 
+        if (!isMounted) return;
+
+        setOrganizations(normalizedOrganizations);
+
+        // Find selected organization
+        const selectedOrg = normalizedOrganizations.find(
+          (org) => String(org._id) === String(orgId)
+        );
+
+        console.log("Selected Organization:", selectedOrg);
+
         setOrganization(selectedOrg || null);
+
       } catch (error) {
-        console.error("Organizations fetch error:", error);
+        console.error(
+          "Organizations fetch error:",
+          error.response?.data || error
+        );
+
+        if (isMounted) {
+          setOrganizations([]);
+          setOrganization(null);
+        }
       } finally {
-        setLoading(false);
+        if (isMounted) {
+          setLoading(false);
+        }
       }
     };
 
     fetchOrganizations();
+
+    return () => {
+      isMounted = false;
+    };
   }, [orgId]);
 
   const ownerName =
@@ -52,15 +121,31 @@ const OwnerLayout = () => {
     "Organization Owner";
 
   if (loading) {
-    return <div className="p-6">Loading organization...</div>;
+    return (
+      <div className="p-6">
+        Loading organization...
+      </div>
+    );
   }
 
   if (!organization) {
-    return <div className="p-6">Organization not found.</div>;
+    return (
+      <div className="p-6">
+        <h2 className="text-xl font-semibold text-slate-800">
+          Organization not found
+        </h2>
+
+        <p className="mt-2 text-sm text-slate-500">
+          The organization could not be found in your organization list.
+          Check the API response in your browser console.
+        </p>
+      </div>
+    );
   }
 
   return (
     <div className="flex min-h-screen bg-slate-50">
+
       <Sidebar
         role="owner"
         organizationName={organization.name}
@@ -69,6 +154,7 @@ const OwnerLayout = () => {
       />
 
       <div className="min-w-0 flex-1">
+
         <Topbar
           role="owner"
           teamName={organization.name}
@@ -78,6 +164,7 @@ const OwnerLayout = () => {
         <main className="p-6">
           <Outlet />
         </main>
+
       </div>
     </div>
   );

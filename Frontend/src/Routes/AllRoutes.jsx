@@ -12,6 +12,7 @@ import { Signup } from "../Pages/Signup";
 import { ErrorPage } from "../Pages/ErrorPage";
 
 import TeamOnboarding from "../Components/Team/TeamOnboarding";
+import CreateTeam from "../Components/Team/CreateTeam";
 
 // Owner dashboard
 import OwnerLayout from "../Components/Owner/OwnerLayout";
@@ -79,6 +80,7 @@ export const AllRoutes = () => {
           <Route path="projects" element={<OwnerProjects />} />
           <Route path="tasks" element={<OwnerTasks />} />
           <Route path="teams" element={<OwnerTeams />} />
+          <Route path="teams/create" element={<CreateTeam />} />
           <Route path="members" element={<OwnerMembers />} />
           <Route path="reports" element={<OwnerReports />} />
           <Route path="activity" element={<OwnerActivity />} />
