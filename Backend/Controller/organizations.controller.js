@@ -51,6 +51,21 @@ const generateOrganizationCode = async () => {
   return code;
 };
 
+const generateUniqueSlug = async (name) => {
+  const baseSlug = createSlug(name);
+
+  let slug = baseSlug;
+  let counter = 1;
+
+  while (await Organization.exists({ slug })) {
+    counter++;
+    slug = `${baseSlug}-${counter}`;
+  }
+
+  return slug;
+};
+
+
 // ==========================================
 // CREATE ORGANIZATION
 // POST /api/organizations/createOrg
@@ -108,7 +123,7 @@ exports.createOrganization = async (req, res) => {
       });
     }
 
-    const slug = createSlug(organizationName);
+    const slug = await generateUniqueSlug(organizationName);
 
     if (!slug) {
       return res.status(400).json({
