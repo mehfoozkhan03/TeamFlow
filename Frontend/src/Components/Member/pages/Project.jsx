@@ -77,41 +77,34 @@ export const Project = () => {
     : "text-slate-500";
 
   const fetchProjects = useCallback(async () => {
-    if (!organizationId) {
-      setLoading(false);
-      setError("Organization information is unavailable.");
-      return;
-    }
+  if (!organizationId) return;
 
-    try {
-      setLoading(true);
-      setError("");
+  try {
+    setLoading(true);
+    setError("");
 
-      const [projectResponse, taskResponse] = await Promise.all([
-        getMemberProjects(organizationId),
-        getMyOrganizationTasks(organizationId),
-      ]);
+    const response = await getMemberProjects(organizationId);
 
-      setProjects(projectResponse?.projects || []);
-      setTasks(taskResponse?.tasks || []);
-    } catch (err) {
-      console.error(
-        "Fetch Member Projects Error:",
-        err.response?.data || err
-      );
+    console.log("Organization ID:", organizationId);
+    console.log("Project API Response:", response);
 
-      setError(
-        err.response?.data?.message ||
-          "Failed to load projects."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [organizationId]);
+    setProjects(response?.projects || []);
 
-  useEffect(() => {
-    fetchProjects();
-  }, [fetchProjects]);
+  } catch (error) {
+    console.error("Fetch Projects Error:", error);
+
+    setError(
+      error.response?.data?.message ||
+      "Unable to fetch projects"
+    );
+  } finally {
+    setLoading(false);
+  }
+}, [organizationId]);
+
+useEffect(() => {
+  fetchProjects();
+}, [fetchProjects]);
 
   // Calculate project progress and details.
   const projectData = projects.map((project) => {

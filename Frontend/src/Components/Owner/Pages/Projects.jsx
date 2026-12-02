@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import { useParams } from "react-router-dom";
 import {
   Search,
@@ -11,7 +11,12 @@ import PageHeader from "../Components/PageHeader";
 import TableWrapper from "../Components/TableWrapper";
 import StatusBadge from "../Components/StatusBadge";
 
-import { getOwnerProjects } from "../../../Services/OwnerServices";
+import CreateProjectModal from "../../../Components/Modals/CreateProjectModal";
+
+import {
+  getOwnerProjects,
+  createOwnerProject,
+} from "../../../Services/OwnerServices";
 
 export const Projects = () => {
   const { orgId } = useParams();
@@ -21,31 +26,55 @@ export const Projects = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+
   // Fetch organization projects
-  const fetchProjects = async () => {
+  const fetchProjects = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
 
       const response = await getOwnerProjects(orgId);
 
-      setProjects(response?.data || []);
+      setProjects(
+        response?.data?.projects ||
+        response?.data ||
+        response?.projects ||
+        []
+      );
     } catch (error) {
       setError(
         error.response?.data?.message ||
-          "Unable to fetch projects"
+        "Unable to fetch projects"
       );
     } finally {
       setLoading(false);
     }
-  };
+  }, [orgId]);
 
-  // Fetch projects when organization ID changes
+  // Fetch projects when organization changes
   useEffect(() => {
     if (orgId) {
       fetchProjects();
     }
-  }, [orgId]);
+  }, [orgId, fetchProjects]);
+
+  // Create project
+  const handleCreateProject = async (projectData) => {
+    try {
+      setCreating(true);
+
+      await createOwnerProject(orgId, projectData);
+
+      await fetchProjects();
+
+    } catch (error) {
+      throw error;
+    } finally {
+      setCreating(false);
+    }
+  };
 
   // Search projects
   const filteredProjects = useMemo(() => {
@@ -73,15 +102,26 @@ export const Projects = () => {
 
   return (
     <div>
+
+      {/* Page Header */}
       <PageHeader
         title="Projects"
         description="Manage and monitor all organization projects."
         action="Create Project"
-        onAction={() => alert("Connect your Create Project modal here.")}
+        onAction={() => setIsModalOpen(true)}
+      />
+
+      {/* Create Project Modal */}
+      <CreateProjectModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSubmit={handleCreateProject}
+        loading={creating}
       />
 
       {/* Search and Refresh */}
       <div className="mb-5 flex items-center justify-between gap-3">
+
         <div className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 sm:max-w-sm">
           <Search size={18} className="text-slate-400" />
 
@@ -104,6 +144,7 @@ export const Projects = () => {
             className={loading ? "animate-spin" : ""}
           />
         </button>
+
       </div>
 
       {/* Error */}
@@ -147,6 +188,7 @@ export const Projects = () => {
 
             return (
               <tr key={project._id}>
+
                 <td className="px-5 py-4 text-sm font-semibold text-slate-800">
                   {project.name}
                 </td>
@@ -187,11 +229,13 @@ export const Projects = () => {
                     <MoreHorizontal size={20} />
                   </button>
                 </td>
+
               </tr>
             );
           })
         )}
       </TableWrapper>
+
     </div>
   );
 };

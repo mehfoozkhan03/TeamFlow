@@ -13,6 +13,7 @@ export const MemberLayout = () => {
 
   const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     let isMounted = true;
@@ -20,13 +21,19 @@ export const MemberLayout = () => {
     const fetchMyTeams = async () => {
       try {
         setLoading(true);
+        setError("");
 
         const response = await getMyTeams();
 
-        console.log("My Teams:", response);
+        console.log("My Teams API Response:", response);
+
+        const teamList =
+          response?.teams ||
+          response?.data?.teams ||
+          [];
 
         if (isMounted) {
-          setTeams(response?.teams || []);
+          setTeams(teamList);
         }
       } catch (error) {
         console.error(
@@ -36,6 +43,7 @@ export const MemberLayout = () => {
 
         if (isMounted) {
           setTeams([]);
+          setError("Unable to load your teams.");
         }
       } finally {
         if (isMounted) {
@@ -64,17 +72,30 @@ export const MemberLayout = () => {
   // Current team
   const currentTeam = teams[0] || null;
 
-  const teamName = loading
-    ? "Loading team..."
-    : currentTeam?.teamName || "No team joined";
-
-  // Active organization and team IDs
-  const organizationId =
-    currentTeam?.organizationId?._id ||
+  // Support different backend population structures
+  const organization =
     currentTeam?.organizationId ||
+    currentTeam?.organization ||
+    currentTeam?.org ||
     null;
 
+  const organizationId =
+    typeof organization === "object"
+      ? organization?._id
+      : organization;
+
   const teamId = currentTeam?._id || null;
+
+  const teamName =
+    loading
+      ? "Loading team..."
+      : currentTeam?.teamName ||
+        currentTeam?.name ||
+        "No team joined";
+
+  console.log("Current Team:", currentTeam);
+  console.log("Organization ID:", organizationId);
+  console.log("Team ID:", teamId);
 
   return (
     <div className="flex h-screen overflow-hidden bg-slate-50">
@@ -100,6 +121,7 @@ export const MemberLayout = () => {
               teams,
               memberUser,
               loading,
+              error,
             }}
           />
         </main>

@@ -157,7 +157,9 @@ const OwnerLayout = () => {
 
         <Topbar
           role="owner"
+          orgId={orgId}
           teamName={organization.name}
+          organization={organization}
           user={{ ...user, name: ownerName }}
         />
 
