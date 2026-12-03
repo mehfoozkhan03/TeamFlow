@@ -1,4 +1,3 @@
-
 import {
   LayoutDashboard,
   Folder,
@@ -129,7 +128,12 @@ export const dashboardConfig = {
         title: "COMMUNICATION",
         items: [
           { name: "Activity", path: "activity", icon: Activity },
-          { name: "Notifications", path: "notifications", icon: Bell },
+          {
+            name: "Notifications",
+            path: "notifications",
+            icon: Bell,
+            hasNotification: true,
+          },
         ],
       },
       {

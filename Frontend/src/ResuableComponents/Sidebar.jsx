@@ -296,9 +296,20 @@ export const Sidebar = ({
                           {item.name}
                         </div>
 
-                        {isActive && (
-                          <span className="h-1.5 w-1.5 rounded-full bg-purple-600" />
-                        )}
+                        <div className="flex items-center gap-2">
+                          {/* Notification Pulse */}
+                          {item.hasNotification ? (
+                            <span className="relative flex h-2.5 w-2.5">
+                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75"></span>
+
+                              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500"></span>
+                            </span>
+                          ) : (
+                            isActive && (
+                              <span className="h-1.5 w-1.5 rounded-full bg-purple-600" />
+                            )
+                          )}
+                        </div>
                       </>
                     )}
                   </NavLink>
