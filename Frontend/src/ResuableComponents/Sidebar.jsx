@@ -1,7 +1,3 @@
-<<<<<<< HEAD
-import { NavLink } from "react-router-dom";
-import { Users, ChevronDown, MoreHorizontal } from "lucide-react";
-=======
 
 import { useState } from "react";
 import {
@@ -18,7 +14,6 @@ import {
   Building2,
 } from "lucide-react";
 
->>>>>>> b30e18125d752e876561e27ff1465c23b2d1f062
 import { dashboardConfig } from "../Data/dashboardConfig";
 
 export const Sidebar = ({
@@ -129,28 +124,11 @@ export const Sidebar = ({
     <aside className="sticky top-0 flex h-screen w-[270px] shrink-0 flex-col overflow-hidden border-r border-slate-200 bg-white">
 
       {/* Logo */}
-<<<<<<< HEAD
-      <div className="flex h-[77px] items-center gap-3 border-b border-slate-700 px-6">
-        <div className="flex h-[52px] w-[52px] items-center justify-center rounded-[18px] bg-violet-600 text-white">
-          <Users size={27} strokeWidth={3} />
-        </div>
-
-        <div>
-          <h1 className="text-[23px] font-extrabold text-white">
-            TeamFlow
-          </h1>
-          <p className="text-sm text-slate-200">
-            Work smarter together
-          </p>
-        </div>
-      </div>
-=======
       <div className="flex h-[77px] shrink-0 items-center gap-3 border-b border-slate-200 px-6">
 
         <div className="flex h-[48px] w-[48px] items-center justify-center rounded-[16px] bg-violet-600 text-white">
           <Users size={26} strokeWidth={2.5} />
         </div>
->>>>>>> b30e18125d752e876561e27ff1465c23b2d1f062
 
         <div>
           <h1 className="text-[22px] font-extrabold text-slate-900">
