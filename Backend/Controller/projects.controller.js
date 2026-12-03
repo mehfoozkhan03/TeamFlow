@@ -240,6 +240,8 @@ exports.createProject = async (req, res) => {
       ...new Set([...uniqueMembers, userId.toString()]),
     ];
 
+      
+
     const project = await Project.create({
       organization: organizationId,
       name: name.trim(),
@@ -253,7 +255,6 @@ exports.createProject = async (req, res) => {
       dueDate: parsedDueDate,
       color,
     });
-
     return res.status(201).json({
       success: true,
       message: "Project created successfully",
@@ -291,11 +292,13 @@ exports.createProject = async (req, res) => {
 // GET /organizations/:organizationId/projects
 // --------------------------------------------------
 
+
 exports.listProjects = async (req, res) => {
   try {
     const { organizationId } = req.params;
     const userId = req.user._id;
 
+    // Validate organization ID
     if (!isValidId(organizationId)) {
       return res.status(400).json({
         success: false,
@@ -303,6 +306,7 @@ exports.listProjects = async (req, res) => {
       });
     }
 
+    // Check organization
     const organization = await getActiveOrganization(organizationId);
 
     if (!organization) {
@@ -312,6 +316,7 @@ exports.listProjects = async (req, res) => {
       });
     }
 
+    // Check membership
     const membership = await getActiveMembership(
       organizationId,
       userId
@@ -324,12 +329,18 @@ exports.listProjects = async (req, res) => {
       });
     }
 
-    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    // Pagination
+    const page = Math.max(
+      1,
+      Number.parseInt(req.query.page, 10) || 1
+    );
+
     const limit = Math.min(
       100,
       Math.max(1, Number.parseInt(req.query.limit, 10) || 10)
     );
 
+    // Project filter
     const filter = {
       organization: organizationId,
       status: { $ne: "archived" },
@@ -340,6 +351,21 @@ exports.listProjects = async (req, res) => {
       ],
     };
 
+    // DEBUG: Check all projects in database
+    const allProjectsInDatabase = await Project.find({})
+      .select("name key organization owner visibility status")
+      .lean();
+
+    
+
+    // DEBUG: Check projects for current organization
+    const allOrgProjects = await Project.find({
+      organization: organizationId,
+    }).lean();
+
+    
+
+    // Status filter
     if (req.query.status) {
       const allowedStatuses = [
         "planning",
@@ -358,6 +384,7 @@ exports.listProjects = async (req, res) => {
       filter.status = req.query.status;
     }
 
+    // Fetch projects
     const [projects, total] = await Promise.all([
       Project.find(filter)
         .populate("owner", "name email")
@@ -377,6 +404,7 @@ exports.listProjects = async (req, res) => {
       totalPages: Math.ceil(total / limit),
       projects,
     });
+
   } catch (error) {
     console.error("List projects error:", error);
 
@@ -386,6 +414,7 @@ exports.listProjects = async (req, res) => {
     });
   }
 };
+
 
 // --------------------------------------------------
 // GET SINGLE PROJECT

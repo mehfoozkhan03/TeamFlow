@@ -1,5 +1,8 @@
 
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { joinTeamService } from "../../Services/TeamServices";
+
 import {
   Link2,
   ArrowRight,
@@ -8,6 +11,8 @@ import {
 } from "lucide-react";
 
 const JoinTeam = ({ orgId, onClose, onSuccess }) => {
+  const navigate = useNavigate();
+
   const [inviteCode, setInviteCode] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -20,20 +25,36 @@ const JoinTeam = ({ orgId, onClose, onSuccess }) => {
       return;
     }
 
+    if (!orgId) {
+      setError("Organization ID is missing.");
+      return;
+    }
+
     try {
       setLoading(true);
       setError("");
 
-      // TODO: Connect your Join Team API here.
-      console.log("Join team:", {
-        organizationId: orgId,
-        inviteCode: inviteCode.trim().toUpperCase(),
-      });
+      const response = await joinTeamService(
+        orgId,
+        inviteCode.trim().toUpperCase()
+      );
 
-      setError("Join Team API is not connected yet.");
+      if (response.success) {
+        // Notify parent component
+        onSuccess?.(response.team);
+
+        // Close modal
+        onClose?.();
+
+        // Redirect to member dashboard
+        navigate("/member/overview", {
+          replace: true,
+        });
+      }
     } catch (err) {
       setError(
-        err.response?.data?.message || "Failed to join team."
+        err.response?.data?.message ||
+          "Failed to join team."
       );
     } finally {
       setLoading(false);
@@ -44,7 +65,9 @@ const JoinTeam = ({ orgId, onClose, onSuccess }) => {
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !loading) onClose();
+        if (e.target === e.currentTarget && !loading) {
+          onClose?.();
+        }
       }}
     >
       <div
@@ -53,7 +76,6 @@ const JoinTeam = ({ orgId, onClose, onSuccess }) => {
         aria-labelledby="join-team-title"
         className="relative max-h-[90vh] w-full max-w-[540px] overflow-y-auto rounded-[26px] bg-[#171923] p-7 text-white shadow-2xl sm:p-9"
       >
-        {/* Header */}
         <div className="mb-8 flex items-center justify-between">
           <span className="text-[11px] font-bold tracking-[2px] text-purple-500">
             JOIN A TEAM
@@ -69,12 +91,14 @@ const JoinTeam = ({ orgId, onClose, onSuccess }) => {
           </button>
         </div>
 
-        {/* Icon */}
         <div className="mb-7 flex h-[58px] w-[58px] items-center justify-center rounded-2xl bg-purple-500/20 text-purple-400">
           <Link2 size={27} />
         </div>
 
-        <h2 id="join-team-title" className="text-3xl font-extrabold">
+        <h2
+          id="join-team-title"
+          className="text-3xl font-extrabold"
+        >
           Join your Team
         </h2>
 
@@ -83,8 +107,6 @@ const JoinTeam = ({ orgId, onClose, onSuccess }) => {
         </p>
 
         <form onSubmit={handleSubmit} className="mt-9 space-y-6">
-
-          {/* Invitation Code */}
           <div>
             <label className="mb-2 block text-xs font-semibold text-slate-300">
               Team Invitation Code
@@ -105,9 +127,12 @@ const JoinTeam = ({ orgId, onClose, onSuccess }) => {
             />
           </div>
 
-          {/* Information */}
           <div className="flex items-start gap-3 rounded-[18px] bg-purple-500/10 p-4 text-xs leading-6 text-slate-300">
-            <CircleHelp size={18} className="mt-0.5 shrink-0 text-purple-400" />
+            <CircleHelp
+              size={18}
+              className="mt-0.5 shrink-0 text-purple-400"
+            />
+
             <p>
               Ask your Team Owner or Admin for the invitation code.
               Make sure it belongs to this organization.

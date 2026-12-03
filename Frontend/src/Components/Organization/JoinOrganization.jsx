@@ -24,7 +24,7 @@ const JoinOrganization = ({ onClose, onSuccess }) => {
         organizationCode: inviteCode.trim().toUpperCase(),
       });
 
-      const organizationId = response.data.organization?._id;
+      const organizationId = response.organization?._id;
 
       if (!organizationId) {
         throw new Error("Organization ID was not returned by the server");

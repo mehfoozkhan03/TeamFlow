@@ -1,7 +1,7 @@
 
 import React, { useState } from "react";
-import { Sidebar } from "../../ResuableComponents/Sidebar";
-import { Topbar } from "../../ResuableComponents/Topbar";
+import { Sidebar } from "../../../ResuableComponents/Sidebar";
+import { Topbar } from "../../../ResuableComponents/Topbar";
 // Settings Tabs
 const tabs = [
   "General",

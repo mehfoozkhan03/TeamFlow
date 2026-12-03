@@ -3,8 +3,8 @@ import React from "react";
 import { Outlet } from "react-router-dom";
 
 // Reusable Components
-import { Sidebar } from "../../ResuableComponents/Sidebar";
-import { Topbar } from "../../ResuableComponents/Topbar";
+import { Sidebar } from "../../../ResuableComponents/Sidebar";
+import { Topbar } from "../../../ResuableComponents/Topbar";
 
 const LeaderLayout = () => {
   return (

@@ -1,6 +1,12 @@
 
-import React, { useState } from "react";
-import { useDispatch, useSelector } from "react-redux";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
+import { useOutletContext } from "react-router-dom";
 
 import {
   DndContext,
@@ -15,7 +21,6 @@ import {
   useDroppable,
 } from "@dnd-kit/core";
 
-
 import {
   CalendarDays,
   ClipboardList,
@@ -25,65 +30,164 @@ import {
   MoreHorizontal,
   Search,
   GripVertical,
+  RefreshCw,
 } from "lucide-react";
 
-import { updateTaskStatus } from "../../../Store/Member/Member";
+import {
+  getMyOrganizationTasks,
+  updateMemberTask,
+} from "../../../Services/MemberServices";
 
 // ======================================
 // HELPERS
 // ======================================
 
-const getTaskId = (task) => task.id ?? task._id;
+const getTaskId = (task) => task?._id || task?.id;
 
-const getTodayDate = () => {
-  const today = new Date();
+const STATUS_MAP = {
+  todo: "To Do",
+  in_progress: "In Progress",
+  in_review: "In Review",
+  blocked: "Blocked",
+  done: "Completed",
+};
 
-  const year = today.getFullYear();
-  const month = String(today.getMonth() + 1).padStart(2, "0");
-  const day = String(today.getDate()).padStart(2, "0");
+const REVERSE_STATUS_MAP = {
+  "To Do": "todo",
+  "In Progress": "in_progress",
+  "In Review": "in_review",
+  Blocked: "blocked",
+  Completed: "done",
+};
 
-  return `${year}-${month}-${day}`;
+const normalizeStatus = (status) => {
+  if (!status) return "todo";
+
+  const value = String(status).toLowerCase();
+
+  return STATUS_MAP[value]
+    ? value
+    : REVERSE_STATUS_MAP[status] || "todo";
+};
+
+const getStatusLabel = (status) =>
+  STATUS_MAP[normalizeStatus(status)];
+
+const getPriorityLabel = (priority) => {
+  if (!priority) return "Medium";
+
+  return (
+    priority.charAt(0).toUpperCase() +
+    priority.slice(1).toLowerCase()
+  );
+};
+
+const getProjectName = (project) => {
+  if (!project) return "No project";
+  if (typeof project === "string") return project;
+
+  return project.name || project.title || "No project";
+};
+
+const getAssigneeName = (task) => {
+  const assignees = task.assignees || [];
+
+  if (!assignees.length) return "Unassigned";
+
+  const first = assignees[0];
+
+  if (typeof first === "string") return "Team Member";
+
+  return (
+    first.name ||
+    first.fullName ||
+    first.username ||
+    first.email ||
+    "Team Member"
+  );
+};
+
+const getInitials = (name) => {
+  if (!name || name === "Unassigned") return "?";
+
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 };
 
 const isOverdue = (task) => {
-  return (
-    Boolean(task.dueDate) &&
-    task.dueDate < getTodayDate() &&
-    task.status !== "Completed"
-  );
+  if (!task.dueDate || normalizeStatus(task.status) === "done") {
+    return false;
+  }
+
+  const dueDate = new Date(task.dueDate);
+  const today = new Date();
+
+  if (Number.isNaN(dueDate.getTime())) return false;
+
+  dueDate.setHours(0, 0, 0, 0);
+  today.setHours(0, 0, 0, 0);
+
+  return dueDate < today;
 };
 
 const formatDueDate = (date) => {
   if (!date) return "No deadline";
 
-  const parsedDate = new Date(`${date}T00:00:00`);
+  const parsedDate = new Date(date);
 
   if (Number.isNaN(parsedDate.getTime())) {
-    return date;
+    return "No deadline";
   }
 
-  return parsedDate.toLocaleDateString("en-US", {
+  return parsedDate.toLocaleDateString("en-IN", {
     month: "short",
     day: "2-digit",
     year: "numeric",
   });
 };
 
+const extractTasks = (response) => {
+  if (Array.isArray(response)) return response;
+  if (Array.isArray(response?.tasks)) return response.tasks;
+  if (Array.isArray(response?.data?.tasks)) return response.data.tasks;
+  if (Array.isArray(response?.data)) return response.data;
+
+  return [];
+};
+
 // ======================================
-// KANBAN COLUMNS
+// CONSTANTS
 // ======================================
 
 const columns = [
-  { title: "To Do", color: "bg-slate-400" },
-  { title: "In Progress", color: "bg-violet-600" },
-  { title: "In Review", color: "bg-sky-500" },
-  { title: "Completed", color: "bg-emerald-500" },
+  { id: "todo", title: "To Do", color: "bg-slate-400" },
+  {
+    id: "in_progress",
+    title: "In Progress",
+    color: "bg-violet-600",
+  },
+  {
+    id: "in_review",
+    title: "In Review",
+    color: "bg-sky-500",
+  },
+  {
+    id: "done",
+    title: "Completed",
+    color: "bg-emerald-500",
+  },
 ];
 
 const priorityColors = {
-  High: "bg-rose-50 text-rose-600",
-  Medium: "bg-orange-50 text-orange-600",
-  Low: "bg-emerald-50 text-emerald-600",
+  urgent: "bg-rose-50 text-rose-600",
+  high: "bg-rose-50 text-rose-600",
+  medium: "bg-orange-50 text-orange-600",
+  low: "bg-emerald-50 text-emerald-600",
 };
 
 // ======================================
@@ -91,10 +195,11 @@ const priorityColors = {
 // ======================================
 
 const collisionDetectionStrategy = (args) => {
-  // Only columns are valid drop targets. This prevents a task card
-  // underneath the pointer from being mistaken for the destination.
-  const columnContainers = args.droppableContainers.filter((container) =>
-    columns.some((column) => column.title === String(container.id))
+  const columnContainers = args.droppableContainers.filter(
+    (container) =>
+      columns.some(
+        (column) => column.id === String(container.id)
+      )
   );
 
   const columnArgs = {
@@ -104,9 +209,7 @@ const collisionDetectionStrategy = (args) => {
 
   const pointerCollisions = pointerWithin(columnArgs);
 
-  if (pointerCollisions.length > 0) {
-    return pointerCollisions;
-  }
+  if (pointerCollisions.length) return pointerCollisions;
 
   return rectIntersection(columnArgs);
 };
@@ -120,12 +223,15 @@ const TaskCard = ({
   openTask,
   setOpenTask,
   updateStatus,
+  updatingTaskId,
 }) => {
   const taskId = getTaskId(task);
 
+  const priority = getPriorityLabel(task.priority);
   const priorityColor =
-    priorityColors[task.priority] ||
-    "bg-slate-50 text-slate-600";
+    priorityColors[String(task.priority || "medium").toLowerCase()];
+
+  const assignee = getAssigneeName(task);
 
   const {
     attributes,
@@ -135,10 +241,8 @@ const TaskCard = ({
     isDragging,
   } = useDraggable({
     id: String(taskId),
-    data: {
-      taskId,
-      task,
-    },
+    data: { taskId, task },
+    disabled: updatingTaskId === taskId,
   });
 
   return (
@@ -148,19 +252,15 @@ const TaskCard = ({
         isDragging ? "opacity-30" : ""
       }`}
     >
-      {/* CARD HEADER */}
       <div className="flex items-center justify-between">
-
         <span
           className={`rounded-md px-2 py-1 text-[10px] font-semibold ${priorityColor}`}
         >
           <span className="mr-1">●</span>
-          {task.priority}
+          {priority}
         </span>
 
         <div className="flex items-center gap-2">
-
-          {/* DRAG HANDLE */}
           <button
             ref={setActivatorNodeRef}
             {...attributes}
@@ -172,45 +272,31 @@ const TaskCard = ({
             <GripVertical size={18} />
           </button>
 
-          {/* OPTIONS */}
           <button
             type="button"
             onClick={() =>
-              setOpenTask(
-                openTask === taskId ? null : taskId
-              )
+              setOpenTask(openTask === taskId ? null : taskId)
             }
             aria-label="Task options"
             className="text-slate-400 hover:text-slate-700"
           >
             <MoreHorizontal size={19} />
           </button>
-
         </div>
       </div>
 
-      {/* TITLE */}
       <h3 className="mt-3 text-sm font-medium text-slate-900">
         {task.title}
       </h3>
 
-      {/* PROJECT */}
       <p className="mt-2 flex items-center gap-2 text-[10px] text-slate-400">
         <Folder size={14} />
-        {task.project}
+        {getProjectName(task.project)}
       </p>
 
-      {/* FOOTER */}
       <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-
         <div>
-          <span
-            className={`flex items-center gap-2 text-[10px] ${
-              task.priority === "High"
-                ? "text-rose-500"
-                : "text-slate-400"
-            }`}
-          >
+          <span className="flex items-center gap-2 text-[10px] text-slate-400">
             <CalendarDays size={15} />
             {formatDueDate(task.dueDate)}
           </span>
@@ -222,71 +308,60 @@ const TaskCard = ({
           )}
         </div>
 
-        {/* ASSIGNEE */}
         <span className="flex items-center gap-2">
-
           <span className="grid h-7 w-7 place-items-center rounded-full bg-indigo-500 text-[9px] font-bold text-white">
-            {task.initials}
+            {getInitials(assignee)}
           </span>
 
-          <span className="text-[9px] text-slate-400">
-            By {task.assignee}
+          <span className="max-w-[90px] truncate text-[9px] text-slate-400">
+            {assignee}
           </span>
-
         </span>
-
       </div>
 
-      {/* STATUS MENU */}
       {openTask === taskId && (
         <div className="absolute right-3 top-11 z-30 w-36 rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
-
           <p className="px-2 py-1 text-[10px] font-semibold text-slate-400">
             Move to
           </p>
 
           {columns.map((column) => (
             <button
-              key={column.title}
+              key={column.id}
               type="button"
-              onClick={() =>
-                updateStatus(taskId, column.title)
-              }
-              className="block w-full rounded-md px-2 py-2 text-left text-[11px] text-slate-600 hover:bg-violet-50 hover:text-violet-700"
+              disabled={updatingTaskId === taskId}
+              onClick={() => updateStatus(taskId, column.id)}
+              className="block w-full rounded-md px-2 py-2 text-left text-[11px] text-slate-600 hover:bg-violet-50 hover:text-violet-700 disabled:opacity-50"
             >
               {column.title}
             </button>
           ))}
-
         </div>
       )}
-
     </article>
   );
 };
 
 // ======================================
-// DRAG OVERLAY PREVIEW
+// DRAG PREVIEW
 // ======================================
 
 const TaskDragPreview = ({ task }) => {
   if (!task) return null;
 
+  const priority = getPriorityLabel(task.priority);
   const priorityColor =
-    priorityColors[task.priority] ||
-    "bg-slate-50 text-slate-600";
+    priorityColors[String(task.priority || "medium").toLowerCase()];
+
+  const assignee = getAssigneeName(task);
 
   return (
     <article className="w-[260px] rotate-1 cursor-grabbing rounded-xl border border-violet-300 bg-white p-4 shadow-2xl">
-      <div className="flex items-center justify-between">
-        <span
-          className={`rounded-md px-2 py-1 text-[10px] font-semibold ${priorityColor}`}
-        >
-          <span className="mr-1">●</span>
-          {task.priority}
-        </span>
-        <GripVertical size={18} className="text-violet-500" />
-      </div>
+      <span
+        className={`rounded-md px-2 py-1 text-[10px] font-semibold ${priorityColor}`}
+      >
+        {priority}
+      </span>
 
       <h3 className="mt-3 break-words text-sm font-semibold text-slate-900">
         {task.title}
@@ -294,7 +369,7 @@ const TaskDragPreview = ({ task }) => {
 
       <p className="mt-2 flex items-center gap-2 text-[10px] text-slate-400">
         <Folder size={14} />
-        {task.project}
+        {getProjectName(task.project)}
       </p>
 
       <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
@@ -304,7 +379,7 @@ const TaskDragPreview = ({ task }) => {
         </span>
 
         <span className="grid h-7 w-7 place-items-center rounded-full bg-indigo-500 text-[9px] font-bold text-white">
-          {task.initials}
+          {getInitials(assignee)}
         </span>
       </div>
     </article>
@@ -321,12 +396,11 @@ const TaskColumn = ({
   openTask,
   setOpenTask,
   updateStatus,
+  updatingTaskId,
 }) => {
   const { setNodeRef, isOver } = useDroppable({
-    id: column.title,
-    data: {
-      status: column.title,
-    },
+    id: column.id,
+    data: { status: column.id },
   });
 
   return (
@@ -338,14 +412,9 @@ const TaskColumn = ({
           : "border-slate-100 bg-[#f8f9fb]"
       }`}
     >
-      {/* COLUMN HEADER */}
       <div className="mb-3 flex items-center justify-between px-1">
-
         <div className="flex items-center gap-2">
-
-          <span
-            className={`h-2 w-2 rounded-full ${column.color}`}
-          />
+          <span className={`h-2 w-2 rounded-full ${column.color}`} />
 
           <h2 className="text-xs font-semibold text-slate-800">
             {column.title}
@@ -354,22 +423,12 @@ const TaskColumn = ({
           <span className="rounded-full bg-slate-200/70 px-2 py-1 text-[10px] text-slate-600">
             {columnTasks.length}
           </span>
-
         </div>
 
-        <button
-          type="button"
-          aria-label={`${column.title} options`}
-          className="text-slate-400"
-        >
-          <MoreHorizontal size={18} />
-        </button>
-
+        <MoreHorizontal size={18} className="text-slate-400" />
       </div>
 
-      {/* DROP AREA */}
       <div className="min-h-[350px] space-y-2.5">
-
         {columnTasks.map((task) => (
           <TaskCard
             key={String(getTaskId(task))}
@@ -377,10 +436,10 @@ const TaskColumn = ({
             openTask={openTask}
             setOpenTask={setOpenTask}
             updateStatus={updateStatus}
+            updatingTaskId={updatingTaskId}
           />
         ))}
 
-        {/* EMPTY COLUMN */}
         {columnTasks.length === 0 && (
           <div
             className={`flex min-h-[120px] flex-col items-center justify-center rounded-xl border border-dashed text-center ${
@@ -389,17 +448,13 @@ const TaskColumn = ({
                 : "border-slate-300"
             }`}
           >
-            <ClipboardList
-              size={19}
-              className="text-slate-400"
-            />
+            <ClipboardList size={19} className="text-slate-400" />
 
             <p className="mt-2 text-[10px] text-slate-400">
               Drop tasks here
             </p>
           </div>
         )}
-
       </div>
     </section>
   );
@@ -410,18 +465,18 @@ const TaskColumn = ({
 // ======================================
 
 export const MyTasks = () => {
-  const dispatch = useDispatch();
+  const { organizationId } = useOutletContext() || {};
 
-  // REDUX TASKS
-  const tasks = useSelector(
-    (state) => state.member?.tasks ?? []
-  );
+  const [tasks, setTasks] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [updatingTaskId, setUpdatingTaskId] = useState(null);
 
-  // LOCAL STATES
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All statuses");
   const [priorityFilter, setPriorityFilter] = useState("All priorities");
   const [projectFilter, setProjectFilter] = useState("All projects");
+
   const [view, setView] = useState("Board");
   const [deadlineOrder, setDeadlineOrder] = useState("default");
   const [openTask, setOpenTask] = useState(null);
@@ -433,77 +488,172 @@ export const MyTasks = () => {
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
-      activationConstraint: {
-        distance: 5,
-      },
+      activationConstraint: { distance: 5 },
     }),
     useSensor(KeyboardSensor)
   );
 
   // ======================================
+  // FETCH TASKS
+  // ======================================
+
+  const fetchTasks = useCallback(async () => {
+    if (!organizationId) {
+      setTasks([]);
+      setLoading(false);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError("");
+
+      const response = await getMyOrganizationTasks(organizationId);
+
+      setTasks(extractTasks(response));
+    } catch (err) {
+      console.error("Fetch member tasks error:", err);
+
+      setError(
+        err.response?.data?.message || "Failed to load your tasks."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [organizationId]);
+
+  useEffect(() => {
+    fetchTasks();
+  }, [fetchTasks]);
+
+  // ======================================
+  // PROJECT FILTER OPTIONS
+  // ======================================
+
+  const projectOptions = useMemo(() => {
+    const names = tasks
+      .map((task) => getProjectName(task.project))
+      .filter((name) => name !== "No project");
+
+    return [...new Set(names)];
+  }, [tasks]);
+
+  // ======================================
   // FILTER TASKS
   // ======================================
 
-  const filteredTasks = tasks
-    .filter((task) =>
-      (task.title || "")
-        .toLowerCase()
-        .includes(search.toLowerCase())
-    )
-    .filter(
-      (task) =>
-        statusFilter === "All statuses" ||
-        task.status === statusFilter
-    )
-    .filter(
-      (task) =>
-        priorityFilter === "All priorities" ||
-        task.priority === priorityFilter
-    )
-    .filter(
-      (task) =>
-        projectFilter === "All projects" ||
-        task.project === projectFilter
-    )
-    .sort((a, b) => {
-      if (deadlineOrder === "early") {
-        return (a.dueDate || "").localeCompare(
-          b.dueDate || ""
-        );
-      }
+  const filteredTasks = useMemo(() => {
+    return tasks
+      .filter((task) =>
+        (task.title || "")
+          .toLowerCase()
+          .includes(search.toLowerCase())
+      )
+      .filter(
+        (task) =>
+          statusFilter === "All statuses" ||
+          getStatusLabel(task.status) === statusFilter
+      )
+      .filter(
+        (task) =>
+          priorityFilter === "All priorities" ||
+          getPriorityLabel(task.priority) === priorityFilter
+      )
+      .filter(
+        (task) =>
+          projectFilter === "All projects" ||
+          getProjectName(task.project) === projectFilter
+      )
+      .sort((a, b) => {
+        if (deadlineOrder === "early") {
+          return (
+            new Date(a.dueDate || "9999-12-31") -
+            new Date(b.dueDate || "9999-12-31")
+          );
+        }
 
-      if (deadlineOrder === "late") {
-        return (b.dueDate || "").localeCompare(
-          a.dueDate || ""
-        );
-      }
+        if (deadlineOrder === "late") {
+          return (
+            new Date(b.dueDate || "1900-01-01") -
+            new Date(a.dueDate || "1900-01-01")
+          );
+        }
 
-      return String(getTaskId(a)).localeCompare(
-        String(getTaskId(b)),
-        undefined,
-        { numeric: true }
-      );
-    });
+        return String(getTaskId(a)).localeCompare(
+          String(getTaskId(b)),
+          undefined,
+          { numeric: true }
+        );
+      });
+  }, [
+    tasks,
+    search,
+    statusFilter,
+    priorityFilter,
+    projectFilter,
+    deadlineOrder,
+  ]);
 
   // ======================================
-  // UPDATE STATUS
+  // UPDATE TASK STATUS
   // ======================================
 
-  const updateStatus = (taskId, newStatus) => {
-    if (!taskId || !newStatus) return;
+  const updateStatus = async (taskId, newStatus) => {
+    if (!taskId || !newStatus || !organizationId) return;
 
-    dispatch(
-      updateTaskStatus({
-        taskId,
-        newStatus,
-      })
+    const task = tasks.find(
+      (item) => String(getTaskId(item)) === String(taskId)
     );
 
+    if (!task) return;
+
+    const oldStatus = normalizeStatus(task.status);
+
+    if (oldStatus === newStatus) {
+      setOpenTask(null);
+      return;
+    }
+
+    // Optimistic update
+    setTasks((current) =>
+      current.map((item) =>
+        String(getTaskId(item)) === String(taskId)
+          ? { ...item, status: newStatus }
+          : item
+      )
+    );
+
+    setUpdatingTaskId(taskId);
     setOpenTask(null);
+    setError("");
+
+    try {
+      await updateMemberTask(organizationId, taskId, {
+        status: newStatus,
+      });
+    } catch (err) {
+      console.error("Update task status error:", err);
+
+      // Rollback if API fails
+      setTasks((current) =>
+        current.map((item) =>
+          String(getTaskId(item)) === String(taskId)
+            ? { ...item, status: oldStatus }
+            : item
+        )
+      );
+
+      setError(
+        err.response?.data?.message ||
+          "Could not update task status. Please try again."
+      );
+    } finally {
+      setUpdatingTaskId(null);
+    }
   };
 
   // ======================================
-  // DRAG START
+  // DRAG HANDLERS
   // ======================================
 
   const handleDragStart = ({ active }) => {
@@ -515,38 +665,25 @@ export const MyTasks = () => {
     setOpenTask(null);
   };
 
-  // ======================================
-  // DRAG END
-  // ======================================
-
   const handleDragEnd = ({ active, over }) => {
     setActiveTask(null);
 
     if (!over) return;
 
     const task = tasks.find(
-      (item) =>
-        String(getTaskId(item)) === String(active.id)
+      (item) => String(getTaskId(item)) === String(active.id)
     );
 
     if (!task) return;
 
     const newStatus = String(over.id);
 
-    const validColumn = columns.some(
-      (column) => column.title === newStatus
-    );
+    if (!columns.some((column) => column.id === newStatus)) return;
 
-    if (!validColumn) return;
-
-    if (task.status === newStatus) return;
+    if (normalizeStatus(task.status) === newStatus) return;
 
     updateStatus(getTaskId(task), newStatus);
   };
-
-  // ======================================
-  // DRAG CANCEL
-  // ======================================
 
   const handleDragCancel = () => {
     setActiveTask(null);
@@ -570,10 +707,9 @@ export const MyTasks = () => {
 
   return (
     <main className="min-h-full w-full min-w-0 bg-[#f7f8fc] p-4 sm:p-6 lg:p-8">
-
       {/* PAGE HEADER */}
-      <div className="mb-7 flex items-center justify-between gap-5 max-md:flex-col max-md:items-start">
 
+      <div className="mb-7 flex items-center justify-between gap-5 max-md:flex-col max-md:items-start">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
             My Tasks
@@ -584,103 +720,106 @@ export const MyTasks = () => {
           </p>
         </div>
 
-        {/* BOARD / LIST SWITCH */}
-        <div className="flex shrink-0 rounded-xl border border-slate-200 bg-white p-1">
-
+        <div className="flex shrink-0 gap-3">
           <button
             type="button"
-            onClick={() => setView("Board")}
-            className={`flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold ${
-              view === "Board"
-                ? "bg-violet-50 text-violet-700"
-                : "text-slate-500 hover:bg-slate-50"
-            }`}
+            onClick={fetchTasks}
+            disabled={loading}
+            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
           >
-            <Columns2 size={17} />
-            Board
+            <RefreshCw
+              size={15}
+              className={loading ? "animate-spin" : ""}
+            />
+            Refresh
           </button>
 
-          <button
-            type="button"
-            onClick={() => setView("List")}
-            className={`flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold ${
-              view === "List"
-                ? "bg-violet-50 text-violet-700"
-                : "text-slate-500 hover:bg-slate-50"
-            }`}
-          >
-            <List size={17} />
-            List
-          </button>
+          <div className="flex rounded-xl border border-slate-200 bg-white p-1">
+            <button
+              type="button"
+              onClick={() => setView("Board")}
+              className={`flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold ${
+                view === "Board"
+                  ? "bg-violet-50 text-violet-700"
+                  : "text-slate-500 hover:bg-slate-50"
+              }`}
+            >
+              <Columns2 size={17} />
+              Board
+            </button>
 
+            <button
+              type="button"
+              onClick={() => setView("List")}
+              className={`flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold ${
+                view === "List"
+                  ? "bg-violet-50 text-violet-700"
+                  : "text-slate-500 hover:bg-slate-50"
+              }`}
+            >
+              <List size={17} />
+              List
+            </button>
+          </div>
         </div>
       </div>
 
       {/* TASK CONTAINER */}
+
       <section className="w-full min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white">
-
         {/* SEARCH AND FILTERS */}
+
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-4 lg:p-5">
-
-          {/* SEARCH */}
           <div className="flex h-10 min-w-[220px] flex-1 items-center gap-3 rounded-lg border border-slate-200 px-3 text-slate-400">
-
             <Search size={18} />
 
             <input
               value={search}
-              onChange={(event) =>
-                setSearch(event.target.value)
-              }
+              onChange={(event) => setSearch(event.target.value)}
               placeholder="Search your tasks..."
               className="w-full min-w-0 bg-transparent text-xs outline-none"
             />
-
           </div>
 
-          {/* STATUS */}
           <select
             value={statusFilter}
-            onChange={(event) =>
-              setStatusFilter(event.target.value)
-            }
+            onChange={(event) => setStatusFilter(event.target.value)}
             className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-600 outline-none"
           >
             <option>All statuses</option>
             <option>To Do</option>
             <option>In Progress</option>
             <option>In Review</option>
+            <option>Blocked</option>
             <option>Completed</option>
           </select>
 
-          {/* PRIORITY */}
           <select
             value={priorityFilter}
-            onChange={(event) =>
-              setPriorityFilter(event.target.value)
-            }
+            onChange={(event) => setPriorityFilter(event.target.value)}
             className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-600 outline-none"
           >
             <option>All priorities</option>
+            <option>Urgent</option>
             <option>High</option>
             <option>Medium</option>
             <option>Low</option>
           </select>
 
-          {/* PROJECT */}
           <select
             value={projectFilter}
-            onChange={(event) =>
-              setProjectFilter(event.target.value)
-            }
-            className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-600 outline-none"
+            onChange={(event) => setProjectFilter(event.target.value)}
+            className="h-10 max-w-[180px] rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-600 outline-none"
           >
             <option>All projects</option>
-            <option>TeamFlow Website</option>
-            <option>Mobile Application</option>
+
+            {projectOptions.map((project) => (
+              <option key={project} value={project}>
+                {project}
+              </option>
+            ))}
           </select>
 
-          {/* DEADLINE */}
           <button
             type="button"
             onClick={changeDeadlineOrder}
@@ -688,19 +827,17 @@ export const MyTasks = () => {
           >
             <CalendarDays size={17} />
             Deadline
-
             {deadlineOrder === "early"
               ? " ↑"
               : deadlineOrder === "late"
                 ? " ↓"
                 : ""}
           </button>
-
         </div>
 
         {/* TASK COUNT */}
-        <div className="flex items-center justify-between px-5 py-4 text-[11px]">
 
+        <div className="flex items-center justify-between px-5 py-4 text-[11px]">
           <p className="text-slate-400">
             <span className="font-bold text-slate-900">
               {filteredTasks.length}
@@ -709,16 +846,51 @@ export const MyTasks = () => {
           </p>
 
           <p className="text-slate-400">
-            Last updated just now
+            {updatingTaskId
+              ? "Saving changes..."
+              : `${tasks.length} total tasks`}
           </p>
-
         </div>
 
-        {/* ==================================
-            BOARD VIEW
-        ================================== */}
+        {/* ERROR */}
 
-        {view === "Board" ? (
+        {error && (
+          <div className="mx-5 mb-4 flex items-center justify-between rounded-lg bg-rose-50 px-4 py-3 text-xs text-rose-600">
+            <span>{error}</span>
+
+            <button
+              type="button"
+              onClick={() => setError("")}
+              className="font-semibold"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {/* LOADING */}
+
+        {loading ? (
+          <div className="flex min-h-[300px] items-center justify-center">
+            <div className="flex items-center gap-3 text-sm text-slate-400">
+              <RefreshCw size={18} className="animate-spin" />
+              Loading your tasks...
+            </div>
+          </div>
+        ) : filteredTasks.length === 0 ? (
+          <div className="flex min-h-[250px] flex-col items-center justify-center text-center">
+            <ClipboardList size={35} className="text-slate-300" />
+
+            <h3 className="mt-3 text-sm font-semibold text-slate-700">
+              No tasks found
+            </h3>
+
+            <p className="mt-1 text-xs text-slate-400">
+              No tasks match your current search or filters.
+            </p>
+          </div>
+        ) : view === "Board" ? (
+          /* BOARD VIEW */
 
           <DndContext
             sensors={sensors}
@@ -727,29 +899,26 @@ export const MyTasks = () => {
             onDragEnd={handleDragEnd}
             onDragCancel={handleDragCancel}
           >
-
             <div className="w-full min-w-0 overflow-x-auto px-4 pb-5 lg:px-5">
-
               <div className="grid min-w-[1050px] grid-cols-4 items-start gap-4">
-
                 {columns.map((column) => {
-
                   const columnTasks = filteredTasks.filter(
-                    (task) => task.status === column.title
+                    (task) =>
+                      normalizeStatus(task.status) === column.id
                   );
 
                   return (
                     <TaskColumn
-                      key={column.title}
+                      key={column.id}
                       column={column}
                       columnTasks={columnTasks}
                       openTask={openTask}
                       setOpenTask={setOpenTask}
                       updateStatus={updateStatus}
+                      updatingTaskId={updatingTaskId}
                     />
                   );
                 })}
-
               </div>
             </div>
 
@@ -758,21 +927,13 @@ export const MyTasks = () => {
                 <TaskDragPreview task={activeTask} />
               ) : null}
             </DragOverlay>
-
           </DndContext>
-
         ) : (
-
-          /* ==================================
-             LIST VIEW
-          ================================== */
+          /* LIST VIEW */
 
           <div className="w-full overflow-x-auto">
-
             <table className="w-full min-w-[760px] text-left">
-
               <thead className="border-y border-slate-100 bg-slate-50 text-[10px] font-semibold uppercase text-slate-400">
-
                 <tr>
                   <th className="px-6 py-3">Task</th>
                   <th className="px-4 py-3">Project</th>
@@ -780,25 +941,21 @@ export const MyTasks = () => {
                   <th className="px-4 py-3">Deadline</th>
                   <th className="px-4 py-3">Status</th>
                 </tr>
-
               </thead>
 
               <tbody className="divide-y divide-slate-100">
-
                 {filteredTasks.map((task) => (
-
                   <tr key={String(getTaskId(task))}>
-
                     <td className="px-6 py-4 text-xs font-medium text-slate-800">
                       {task.title}
                     </td>
 
                     <td className="px-4 py-4 text-xs text-slate-500">
-                      {task.project}
+                      {getProjectName(task.project)}
                     </td>
 
                     <td className="px-4 py-4 text-xs text-slate-500">
-                      {task.priority}
+                      {getPriorityLabel(task.priority)}
                     </td>
 
                     <td className="px-4 py-4 text-xs text-slate-500">
@@ -811,33 +968,34 @@ export const MyTasks = () => {
                       )}
                     </td>
 
-                    <td className="px-4 py-4 text-xs text-slate-500">
-                      {task.status}
+                    <td className="px-4 py-4">
+                      <select
+                        value={normalizeStatus(task.status)}
+                        disabled={updatingTaskId === getTaskId(task)}
+                        onChange={(event) =>
+                          updateStatus(
+                            getTaskId(task),
+                            event.target.value
+                          )
+                        }
+                        className="rounded-md border border-slate-200 bg-white px-2 py-2 text-xs text-slate-600 outline-none disabled:opacity-50"
+                      >
+                        {columns.map((column) => (
+                          <option
+                            key={column.id}
+                            value={column.id}
+                          >
+                            {column.title}
+                          </option>
+                        ))}
+                      </select>
                     </td>
-
                   </tr>
-
                 ))}
-
-                {filteredTasks.length === 0 && (
-                  <tr>
-                    <td
-                      colSpan="5"
-                      className="px-6 py-10 text-center text-xs text-slate-400"
-                    >
-                      No tasks found.
-                    </td>
-                  </tr>
-                )}
-
               </tbody>
-
             </table>
-
           </div>
-
         )}
-
       </section>
     </main>
   );

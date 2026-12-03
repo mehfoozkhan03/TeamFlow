@@ -2,8 +2,8 @@
 import React from "react";
 
 // Reusable Components
-import { Sidebar } from "../../ResuableComponents/Sidebar";
-import { Topbar } from "../../ResuableComponents/Topbar";
+import { Sidebar } from "../../../ResuableComponents/Sidebar";
+import { Topbar } from "../../../ResuableComponents/Topbar";
 
 // Analytics Summary Data
 const summary = [

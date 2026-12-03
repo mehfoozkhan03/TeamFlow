@@ -12,35 +12,51 @@ const {
 
 const { protect } = require("../Middleware/AuthMiddleware");
 
-// List organization members
+// Validate imported controllers and middleware
+if (
+  typeof protect !== "function" ||
+  typeof listMembers !== "function" ||
+  typeof getMember !== "function" ||
+  typeof updateMemberRole !== "function" ||
+  typeof removeMember !== "function" ||
+  typeof leaveOrganization !== "function"
+) {
+  throw new Error(
+    "Invalid organizationMembers controller export or authentication middleware"
+  );
+}
+
+// ================= ORGANIZATION MEMBERS =================
+
+// GET: List organization members
 router.get(
   "/organizations/:organizationId/members",
   protect,
   listMembers
 );
 
-// Get a specific member
+// GET: Get specific member
 router.get(
   "/organizations/:organizationId/members/:memberId",
   protect,
   getMember
 );
 
-// Update member role
+// PATCH: Update member role
 router.patch(
   "/organizations/:organizationId/members/:memberId/role",
   protect,
   updateMemberRole
 );
 
-// Remove a member
+// DELETE: Remove organization member
 router.delete(
   "/organizations/:organizationId/members/:memberId",
   protect,
   removeMember
 );
 
-// Leave organization
+// DELETE: Leave organization
 router.delete(
   "/organizations/:organizationId/leave",
   protect,

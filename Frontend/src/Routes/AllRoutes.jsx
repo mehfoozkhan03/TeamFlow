@@ -1,4 +1,3 @@
-
 import { Route, Routes, Navigate } from "react-router-dom";
 
 import { Layout } from "../Components/Layout";
@@ -18,7 +17,6 @@ import { ErrorPage } from "../Pages/ErrorPage";
 import { Login } from "../Pages/Login";
 import { Signup } from "../Pages/Signup";
 
-// Organization and Team
 import TeamOnboarding from "../Components/Team/TeamOnboarding";
 import OrganizationDashboard from "../Pages/OrganizationDashboard";
 
@@ -27,7 +25,7 @@ import { MemberDashboard } from "../Components/Member/pages/Overview";
 import { MyTasks } from "../Components/Member/pages/MyTasks";
 import { Project } from "../Components/Member/pages/Project";
 import { TeamMember } from "../Components/Member/pages/TeamMember";
-import { Activity } from "../Components/Member/pages/Activity";
+import { Activity as MemberActivity } from "../Components/Member/pages/Activity";
 import { Notification } from "../Components/Member/pages/Notification";
 import { MyProfile } from "../Components/Member/pages/MyProfile";
 import { Settings as MemberSettings } from "../Components/Member/pages/Settings";
@@ -88,7 +86,7 @@ export const AllRoutes = () => {
           <Route path="tasks" element={<MyTasks />} />
           <Route path="projects" element={<Project />} />
           <Route path="team" element={<TeamMember />} />
-          <Route path="activity" element={<Activity />} />
+          <Route path="activity" element={<MemberActivity />} />
           <Route path="notifications" element={<Notification />} />
           <Route path="profile" element={<MyProfile />} />
           <Route path="settings" element={<MemberSettings />} />

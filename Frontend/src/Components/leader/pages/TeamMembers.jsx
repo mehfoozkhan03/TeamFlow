@@ -2,8 +2,8 @@
 import React, { useState } from "react";
 
 // Reusable Components
-import { Sidebar } from "../../ResuableComponents/Sidebar";
-import { Topbar } from "../../ResuableComponents/Topbar";
+import { Sidebar } from "../../../ResuableComponents/Sidebar";
+import { Topbar } from "../../../ResuableComponents/Topbar";
 
 // Team Members Data
 const initialMembers = [
