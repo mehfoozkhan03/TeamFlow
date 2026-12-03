@@ -6,6 +6,10 @@ const crypto = require("crypto");
 const Organization = require("../Model/organizations.model");
 const OrganizationMember = require("../Model/organizationMembers.model");
 
+const Project = require("../Model/projects.model");
+const Task = require("../Model/tasks.model");
+const Activity = require("../Model/activities.model");
+
 
 
 // ==========================================
@@ -46,6 +50,21 @@ const generateOrganizationCode = async () => {
 
   return code;
 };
+
+const generateUniqueSlug = async (name) => {
+  const baseSlug = createSlug(name);
+
+  let slug = baseSlug;
+  let counter = 1;
+
+  while (await Organization.exists({ slug })) {
+    counter++;
+    slug = `${baseSlug}-${counter}`;
+  }
+
+  return slug;
+};
+
 
 // ==========================================
 // CREATE ORGANIZATION
@@ -104,7 +123,7 @@ exports.createOrganization = async (req, res) => {
       });
     }
 
-    const slug = createSlug(organizationName);
+    const slug = await generateUniqueSlug(organizationName);
 
     if (!slug) {
       return res.status(400).json({
@@ -622,6 +641,131 @@ exports.deleteOrganization = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to archive organization",
+    });
+  }
+};
+
+
+
+// ==========================================
+// ORGANIZATION DASHBOARD
+// GET /api/organizations/:organizationId/dashboard
+// ==========================================
+
+exports.getOrganizationDashboard = async (req, res) => {
+  try {
+    const { organizationId } = req.params;
+    const userId = req.user?._id || req.user?.userId;
+
+    // Validate organization ID
+    if (!isValidId(organizationId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid organization ID",
+      });
+    }
+
+    // Verify active organization membership
+    const membership = await getActiveMembership(
+      organizationId,
+      userId
+    );
+
+    if (!membership) {
+      return res.status(403).json({
+        success: false,
+        message: "Organization access denied",
+      });
+    }
+
+    // Verify organization exists and is active
+    const organization = await Organization.findOne({
+      _id: organizationId,
+      status: "active",
+    })
+      .select("name")
+      .lean();
+
+    if (!organization) {
+      return res.status(404).json({
+        success: false,
+        message: "Organization not found",
+      });
+    }
+
+    // Fetch dashboard data simultaneously
+    const [
+      totalProjects,
+      totalMembers,
+      totalTasks,
+      completedTasks,
+      recentActivities,
+    ] = await Promise.all([
+
+      // Count non-archived projects
+      Project.countDocuments({
+        organization: organizationId,
+        status: { $ne: "archived" },
+      }),
+
+      // Count active organization members
+      OrganizationMember.countDocuments({
+        organization: organizationId,
+        status: "active",
+      }),
+
+      // Count all organization tasks
+      Task.countDocuments({
+        organization: organizationId,
+      }),
+
+      // Count completed tasks
+      Task.countDocuments({
+        organization: organizationId,
+        status: "done",
+      }),
+
+      // Latest 5 organization activities
+      Activity.find({
+        organization: organizationId,
+      })
+        .populate("actor", "name email")
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .lean(),
+    ]);
+
+    // Calculate productivity
+    const productivity =
+      totalTasks === 0
+        ? 0
+        : Math.round((completedTasks / totalTasks) * 100);
+
+    return res.status(200).json({
+      success: true,
+      message: "Organization dashboard fetched successfully",
+
+      data: {
+        organization,
+
+        stats: {
+          totalProjects,
+          totalMembers,
+          totalTasks,
+          completedTasks,
+          productivity,
+        },
+
+        activities: recentActivities,
+      },
+    });
+
+  } catch (error) {
+    console.error("Organization dashboard error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch organization dashboard",
     });
   }
 };

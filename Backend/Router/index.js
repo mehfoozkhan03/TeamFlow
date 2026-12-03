@@ -1,4 +1,3 @@
-
 const router = require("express").Router();
 
 // ================= USERS =================
@@ -9,6 +8,9 @@ router.use("/organizations", require("./organization.routes"));
 
 // ================= ORGANIZATION MEMBERS =================
 router.use("/", require("./organizationMembers.routes"));
+
+// ================= TEAMS =================
+router.use("/teams", require("./team.routes"));
 
 // ================= PROJECTS =================
 router.use("/", require("./project.routes"));

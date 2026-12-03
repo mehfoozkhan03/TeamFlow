@@ -13,6 +13,13 @@ router.post("/joinOrg", protect, c.joinOrganization);
 // Get my organizations
 router.get("/getOrg", protect, c.getMyOrganizations);
 
+// Organization dashboard
+router.get(
+  "/:organizationId/dashboard",
+  protect,
+  c.getOrganizationDashboard
+);
+
 // Get organization details
 router.get("/:organizationId", protect, c.getOrganizationById);
 

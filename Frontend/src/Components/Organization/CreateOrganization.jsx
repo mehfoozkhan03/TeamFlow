@@ -17,6 +17,8 @@ const CreateOrganization = ({ onClose, onSuccess }) => {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+    
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -32,20 +34,22 @@ const CreateOrganization = ({ onClose, onSuccess }) => {
       setLoading(true);
       setError("");
 
-      const response = await createOrganization({
-        name,
-        description,
-      });
+          const response = await createOrganization({
+  name,
+  description,
+});
 
-      const organizationId = response.data?.organization?._id;
+console.log("Organization response:", response);
 
-      if (!organizationId) {
-        throw new Error(
-          "Organization ID was not returned by the server"
-        );
-      }
+const organizationId = response?.organization?._id;
 
-      onSuccess?.(organizationId);
+if (!organizationId) {
+  throw new Error(
+    "Organization ID was not returned by the server"
+  );
+}
+
+onSuccess?.(organizationId);
     } catch (err) {
       console.error("Create organization error:", err);
 
@@ -59,6 +63,8 @@ const CreateOrganization = ({ onClose, onSuccess }) => {
       setLoading(false);
     }
   };
+
+  
 
   return (
     <div

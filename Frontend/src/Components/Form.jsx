@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import { signupUser, loginUser } from "../Store/User/User";
 import { validateForm } from "../utils/validation";
-import { setAuth, getToken } from "../Services/authUtils";
+// import { setAuth, getToken } from "../Services/authUtils";
 
 export const Form = ({ props = [], button }) => {
   const location = useLocation();
@@ -50,58 +50,48 @@ export const Form = ({ props = [], button }) => {
   };
 
   // Validate and submit the form.
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  
+const handleSubmit = async (e) => {
+  e.preventDefault();
 
-    const validationErrors = validateForm(form, isSignup);
+  const validationErrors = validateForm(form, isSignup);
 
-    setErrors(validationErrors);
+  setErrors(validationErrors);
 
-    // Stop submission if validation errors exist.
-    if (Object.keys(validationErrors).length > 0) {
+  if (Object.keys(validationErrors).length > 0) {
+    return;
+  }
+
+  try {
+    // SIGNUP
+    if (isSignup) {
+      await dispatch(signupUser(form)).unwrap();
       return;
     }
 
-    try {
-      // Signup
-      if (isSignup) {
-        await dispatch(signupUser(form)).unwrap();
-        return;
-      }
+    // LOGIN
+    const result = await dispatch(loginUser(form)).unwrap();
 
-      // Login
-      const result = await dispatch(loginUser(form)).unwrap();
+    console.log("Login response:", result);
 
-      console.log("Login response:", result);
+    const payload = result?.data ?? result;
 
-      // Handle common response structures.
-      const payload = result?.data ?? result;
-
-      const token =
-        payload?.token ||
-        payload?.accessToken ||
-        payload?.access_token ||
-        getToken();
-
-      const user =
-        payload?.user ||
-        payload?.profile ||
-        payload?.data?.user ||
-        null;
-
-      if (!token) {
-        throw new Error("Login token was not returned.");
-      }
-
-      // Save token and user, then notify Navbar.
-      setAuth(token, user);
-
-      // Redirect after login.
-      navigate("/", { replace: true });
-    } catch (error) {
-      console.error("Request failed:", error);
+    if (!payload?.success || !payload?.user) {
+      throw new Error(
+        payload?.msg || "Login failed."
+      );
     }
-  };
+
+    // Redux loginUser should update authentication state.
+    // JWT is stored in the HTTP-only cookie by the backend.
+
+    navigate("/", { replace: true });
+
+  } catch (error) {
+    console.error("Authentication failed:", error);
+  }
+};
+
 
   // Determine whether Redux is showing a success message.
   const isSuccess = Boolean(message) && !isError;

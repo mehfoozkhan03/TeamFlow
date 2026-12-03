@@ -139,36 +139,22 @@ const Login = async (req, res) => {
 
 const GetMe = async (req, res) => {
   try {
-    const userId = req.user?._id || req.user?.userId;
-
-    if (!userId) {
-      return res.status(401).json({
-        success: false,
-        msg: "Unauthorized",
-      });
-    }
-
-    const user = await UserModel.findById(userId).select("-password");
+    const user = await UserModel.findById(req.user.id).select("-password");
 
     if (!user) {
       return res.status(404).json({
-        success: false,
-        msg: "User not found",
+        message: "User not found",
       });
     }
 
     return res.status(200).json({
       success: true,
-      msg: "User details fetched successfully",
       user,
     });
 
   } catch (error) {
-    console.error("GetMe error:", error);
-
     return res.status(500).json({
-      success: false,
-      msg: "Failed to fetch user details",
+      message: error.message,
     });
   }
 };

@@ -10,20 +10,14 @@ const userAuthServices = {
   // Login
   async login(data) {
     const response = await ApiCall.post("/users/login", data);
-    console.log("🚀 ~ response:userAuthServices", response);
-
     return response.data;
   },
 
   // Get logged-in user
-  async allUsers() {
+  async me() {
     const response = await ApiCall.get("/users/me");
     return response.data;
   },
 };
 
 export { userAuthServices };
-
-export const calc = (value) => {
-  const ans = value * value;
-};

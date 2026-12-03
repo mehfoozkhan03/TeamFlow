@@ -9,6 +9,9 @@ import "driver.js/dist/driver.css";
 import CreateOrganization from "../Components/Organization/CreateOrganization";
 import JoinOrganization from "../Components/Organization/JoinOrganization";
 
+import { getMyOrganizations } from "../Services/OrganizationServices";
+import { getMyTeams } from "../Services/TeamServices";
+
 import {
   ArrowRight,
   CircleCheck,
@@ -22,6 +25,167 @@ export const Home = () => {
   const navigate = useNavigate();
 
   const [activeModal, setActiveModal] = useState(null);
+  const [checkingOrganizations, setCheckingOrganizations] = useState(true);
+
+  // ================= CHECK USER ORGANIZATIONS =================
+
+
+useEffect(() => {
+  let isMounted = true;
+
+  const checkUserWorkspace = async () => {
+    try {
+      const [orgResponse, teamResponse] = await Promise.all([
+        getMyOrganizations(),
+        getMyTeams(),
+      ]);
+
+      if (!isMounted) return;
+
+      const organizations =
+        orgResponse?.organizations ||
+        orgResponse?.data?.organizations ||
+        [];
+
+      const teams = teamResponse?.teams || [];
+
+      // 1. Check whether user owns an organization
+      const ownedOrganization = organizations.find((item) => {
+        const organization =
+          item.organization || item.org || item;
+
+        const membership =
+          item.membership ||
+          item.member ||
+          item.organizationMember ||
+          item;
+
+        const role = (
+          membership.role ||
+          item.role ||
+          organization.role ||
+          ""
+        ).toLowerCase();
+
+        return role === "owner";
+      });
+
+      if (ownedOrganization) {
+        const organization =
+          ownedOrganization.organization ||
+          ownedOrganization.org ||
+          ownedOrganization;
+
+        const orgId =
+          organization._id ||
+          ownedOrganization.organizationId ||
+          ownedOrganization.orgId;
+
+        if (orgId) {
+          navigate(`/org/${orgId}/overview`, {
+            replace: true,
+          });
+          return;
+        }
+      }
+
+      // 2. Existing team membership
+      if (teams.length > 0) {
+        navigate("/member/overview", {
+          replace: true,
+        });
+        return;
+      }
+
+      // 3. Existing organization membership, but no team
+      const joinedOrganization = organizations.find((item) => {
+        const organization =
+          item.organization || item.org || item;
+
+        const membership =
+          item.membership ||
+          item.member ||
+          item.organizationMember ||
+          item;
+
+        const role = (
+          membership.role ||
+          item.role ||
+          organization.role ||
+          ""
+        ).toLowerCase();
+
+        return ["member", "admin"].includes(role);
+      });
+
+      if (joinedOrganization) {
+        const organization =
+          joinedOrganization.organization ||
+          joinedOrganization.org ||
+          joinedOrganization;
+
+        const orgId =
+          organization._id ||
+          joinedOrganization.organizationId ||
+          joinedOrganization.orgId;
+
+        if (orgId) {
+          navigate(`/org/${orgId}/team-onboarding`, {
+            replace: true,
+          });
+          return;
+        }
+      }
+    } catch (error) {
+      console.error(
+        "Workspace initialization error:",
+        error.response?.data || error
+      );
+    } finally {
+      if (isMounted) {
+        setCheckingOrganizations(false);
+      }
+    }
+  };
+
+  checkUserWorkspace();
+
+  return () => {
+    isMounted = false;
+  };
+}, [navigate]);
+
+
+  // ================= MODAL ESCAPE HANDLER =================
+  // IMPORTANT: Keep this before the loading condition.
+
+  useEffect(() => {
+    if (!activeModal) return;
+
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        setActiveModal(null);
+      }
+    };
+
+    document.addEventListener("keydown", handleEscape);
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+      document.body.style.overflow = "";
+    };
+  }, [activeModal]);
+
+  // ================= LOADING =================
+
+  if (checkingOrganizations) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-white">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-purple-600 border-t-transparent" />
+      </div>
+    );
+  }
 
   // ================= DRIVER JS TOUR =================
 
@@ -84,45 +248,47 @@ export const Home = () => {
     driverObj.drive();
   };
 
-  // ================= MODAL ESCAPE HANDLER =================
-
-  useEffect(() => {
-    if (!activeModal) return;
-
-    const handleEscape = (e) => {
-      if (e.key === "Escape") {
-        setActiveModal(null);
-      }
-    };
-
-    document.addEventListener("keydown", handleEscape);
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      document.removeEventListener("keydown", handleEscape);
-      document.body.style.overflow = "";
-    };
-  }, [activeModal]);
-
   // ================= CLOSE MODAL =================
 
   const closeModal = () => {
     setActiveModal(null);
   };
 
-  // ================= ORGANIZATION SUCCESS =================
+  // ================= CREATE ORGANIZATION SUCCESS =================
 
-  const handleOrganizationSuccess = (orgId) => {
-    if (!orgId) {
-      console.error("Organization ID is missing");
-      return;
-    }
+const handleCreateOrganizationSuccess = (orgId) => {
+  if (!orgId) {
+    console.error("Organization ID is missing");
+    return;
+  }
 
-    setActiveModal(null);
+  setActiveModal(null);
 
-    // Navigate to organization dashboard
-    navigate(`/org/${orgId}`);
-  };
+  // Organization creator goes to Owner Dashboard
+  navigate(`/org/${orgId}/overview`, {
+    replace: true,
+  });
+};
+
+// ================= JOIN ORGANIZATION SUCCESS =================
+
+
+// ================= JOIN ORGANIZATION SUCCESS =================
+
+const handleJoinOrganizationSuccess = (orgId) => {
+  if (!orgId) {
+    console.error("Organization ID is missing");
+    return;
+  }
+
+  setActiveModal(null);
+
+  // Member must select or join a team first
+  navigate(`/org/${orgId}/team-onboarding`, {
+    replace: true,
+  });
+};
+
 
   // ================= UI =================
 
@@ -332,19 +498,18 @@ export const Home = () => {
       {activeModal === "create" && (
         <CreateOrganization
           onClose={closeModal}
-          onSuccess={handleOrganizationSuccess}
+          onSuccess={handleCreateOrganizationSuccess}
         />
       )}
 
       {/* Join Organization Modal */}
       {activeModal === "join" && (
         <JoinOrganization
-          onClose={closeModal}
-          onSuccess={handleOrganizationSuccess}
+           onClose={() => setActiveModal(null)}
+          onSuccess={handleJoinOrganizationSuccess}
         />
       )}
 
     </main>
   );
 };
-
