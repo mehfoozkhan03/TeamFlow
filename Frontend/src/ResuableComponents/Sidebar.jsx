@@ -1,4 +1,3 @@
-
 import { NavLink } from "react-router-dom";
 import { Users, ChevronDown, MoreHorizontal } from "lucide-react";
 import { dashboardConfig } from "../Data/dashboardConfig";
@@ -22,21 +21,20 @@ export const Sidebar = ({
     <aside className="flex h-full w-[270px] shrink-0 flex-col border-r border-slate-200 bg-white">
 
       {/* Logo */}
-      {/* Logo */}
-<div className="flex h-[77px] items-center gap-3 border-b border-slate-700 px-6">
-  <div className="flex h-[52px] w-[52px] items-center justify-center rounded-[18px] bg-violet-600 text-white">
-    <Users size={27} strokeWidth={3} />
-  </div>
+      <div className="flex h-[77px] items-center gap-3 border-b border-slate-700 px-6">
+        <div className="flex h-[52px] w-[52px] items-center justify-center rounded-[18px] bg-violet-600 text-white">
+          <Users size={27} strokeWidth={3} />
+        </div>
 
-  <div>
-    <h1 className="text-[23px] font-extrabold text-white">
-      TeamFlow
-    </h1>
-    <p className="text-sm text-slate-200">
-      Work smarter together
-    </p>
-  </div>
-</div>
+        <div>
+          <h1 className="text-[23px] font-extrabold text-white">
+            TeamFlow
+          </h1>
+          <p className="text-sm text-slate-200">
+            Work smarter together
+          </p>
+        </div>
+      </div>
 
       {/* Team Selector */}
       <div className="px-4 py-5">
@@ -93,9 +91,20 @@ export const Sidebar = ({
                           {item.name}
                         </div>
 
-                        {isActive && (
-                          <span className="h-1.5 w-1.5 rounded-full bg-purple-600" />
-                        )}
+                        <div className="flex items-center gap-2">
+                          {/* Notification Pulse */}
+                          {item.hasNotification ? (
+                            <span className="relative flex h-2.5 w-2.5">
+                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75"></span>
+
+                              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500"></span>
+                            </span>
+                          ) : (
+                            isActive && (
+                              <span className="h-1.5 w-1.5 rounded-full bg-purple-600" />
+                            )
+                          )}
+                        </div>
                       </>
                     )}
                   </NavLink>
