@@ -11,6 +11,7 @@ export const Sidebar = ({
   const config = dashboardConfig[role] || dashboardConfig.member;
 
   const fullName = user.name || "Team Member";
+
   const initials = fullName
     .split(" ")
     .map((word) => word[0])
@@ -19,37 +20,37 @@ export const Sidebar = ({
     .toUpperCase();
 
   return (
-    <aside className="flex h-full w-[270px] shrink-0 flex-col border-r border-slate-200 bg-white">
+    <aside className="flex h-screen w-[270px] shrink-0 flex-col border-r border-slate-200 bg-white">
 
       {/* Logo */}
-      {/* Logo */}
-<div className="flex h-[77px] items-center gap-3 border-b border-slate-700 px-6">
-  <div className="flex h-[52px] w-[52px] items-center justify-center rounded-[18px] bg-violet-600 text-white">
-    <Users size={27} strokeWidth={3} />
-  </div>
+      <div className="flex h-[77px] shrink-0 items-center gap-3 border-b border-slate-200 px-6">
+        <div className="flex h-[48px] w-[48px] items-center justify-center rounded-[16px] bg-violet-600 text-white">
+          <Users size={26} strokeWidth={2.5} />
+        </div>
 
-  <div>
-    <h1 className="text-[23px] font-extrabold text-white">
-      TeamFlow
-    </h1>
-    <p className="text-sm text-slate-200">
-      Work smarter together
-    </p>
-  </div>
-</div>
+        <div>
+          <h1 className="text-[23px] font-extrabold text-slate-900">
+            TeamFlow
+          </h1>
+          <p className="text-xs text-slate-500">
+            Work smarter together
+          </p>
+        </div>
+      </div>
 
       {/* Team Selector */}
-      <div className="px-4 py-5">
-        <button className="flex w-full items-center justify-between rounded-2xl border border-slate-200 bg-slate-50/50 p-3 transition hover:bg-slate-50">
+      <div className="shrink-0 px-4 py-5">
+        <button
+          type="button"
+          className="flex w-full items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 p-3 hover:bg-slate-100"
+        >
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-100 font-bold text-purple-600">
               {teamName.charAt(0).toUpperCase()}
             </div>
 
             <div className="text-left">
-              <p className="text-[11px] text-slate-400">
-                Current team
-              </p>
+              <p className="text-[11px] text-slate-400">Current team</p>
               <p className="text-sm font-bold text-slate-800">
                 {teamName}
               </p>
@@ -61,7 +62,7 @@ export const Sidebar = ({
       </div>
 
       {/* Navigation */}
-      <nav className="sidebar-scrollbar min-h-0 flex-1 space-y-7 overflow-y-auto overscroll-contain px-4 pb-5">
+      <nav className="min-h-0 flex-1 space-y-7 overflow-y-auto px-4 pb-5">
         {config.sections.map((section) => (
           <div key={section.title}>
             <h3 className="mb-3 px-3 text-[10px] font-bold tracking-[1.5px] text-slate-400">
@@ -107,7 +108,7 @@ export const Sidebar = ({
       </nav>
 
       {/* User Profile */}
-      <div className="border-t border-slate-200 p-4">
+      <div className="shrink-0 border-t border-slate-200 p-4">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white">
             {initials}
@@ -131,7 +132,6 @@ export const Sidebar = ({
           </button>
         </div>
       </div>
-
     </aside>
   );
 };

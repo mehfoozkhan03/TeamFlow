@@ -12,7 +12,7 @@ export const MemberLayout = () => {
       <Sidebar
         role="member"
         teamName="DevSquad"
-        user={{ name: "Manish Parab" }}
+        user={{ name: "Abhisehk Gautam" }}
       />
 
       {/* Main Content */}

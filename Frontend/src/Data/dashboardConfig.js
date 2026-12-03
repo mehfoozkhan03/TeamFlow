@@ -14,7 +14,7 @@ import {
 export const dashboardConfig = {
   leader: {
     label: "Team Leader",
-    basePath: "/admin",
+    basePath: "/leader",
     sections: [
       {
         title: "WORKSPACE",
