@@ -53,13 +53,22 @@ export const WelcomeBanner = ({
             isDark ? "text-violet-300" : "text-violet-700"
           }`}
         >
-          <span
-            className={`h-2.5 w-2.5 rounded-full ${
-              isDark
-                ? "bg-violet-400 ring-4 ring-violet-500/20"
-                : "bg-violet-600 ring-4 ring-violet-200"
-            }`}
-          />
+          {/* Animated workspace status dot */}
+          <span className="relative flex h-2.5 w-2.5">
+            <span
+              className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${
+                isDark ? "bg-violet-400" : "bg-violet-600"
+              }`}
+            />
+
+            <span
+              className={`relative inline-flex h-2.5 w-2.5 rounded-full ring-4 ${
+                isDark
+                  ? "bg-violet-400 ring-violet-500/20"
+                  : "bg-violet-600 ring-violet-200"
+              }`}
+            />
+          </span>
 
           {workspaceName.toUpperCase()} WORKSPACE
         </p>
