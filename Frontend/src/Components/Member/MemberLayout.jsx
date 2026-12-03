@@ -101,8 +101,13 @@ export const MemberLayout = () => {
     <div className="flex h-screen overflow-hidden bg-slate-50">
       <Sidebar
         role="member"
+<<<<<<< HEAD
         teamName={teamName}
         user={memberUser}
+=======
+        teamName="DevSquad"
+        user={{ name: "Abhisehk Gautam" }}
+>>>>>>> 6bb7fd0af555a0b397713ff940cc96532164a626
       />
 
       <div className="flex min-w-0 flex-1 flex-col">

@@ -85,7 +85,7 @@ export const dashboardConfig = {
   // ================= TEAM LEADER =================
   leader: {
     label: "Team Leader",
-    basePath: "/admin",
+    basePath: "/leader",
     sections: [
       {
         title: "WORKSPACE",
