@@ -1,4 +1,3 @@
-
 import {
   LayoutDashboard,
   Folder,
@@ -83,33 +82,33 @@ export const dashboardConfig = {
   },
 
   // ================= TEAM LEADER =================
-  leader: {
-    label: "Team Leader",
-    basePath: "/leader",
-    sections: [
-      {
-        title: "WORKSPACE",
-        items: [
-          { name: "Overview", path: "overview", icon: LayoutDashboard },
-          { name: "Projects", path: "projects", icon: Folder },
-          { name: "Tasks", path: "tasks", icon: ClipboardList },
-          { name: "Team Members", path: "team", icon: Users },
-        ],
-      },
-      {
-        title: "MANAGEMENT",
-        items: [
-          {
-            name: "Reports & Analytics",
-            path: "reports",
-            icon: ChartColumn,
-          },
-          { name: "Activity", path: "activity", icon: Activity },
-          { name: "Team Settings", path: "settings", icon: Settings },
-        ],
-      },
-    ],
-  },
+leader: {
+  label: "Team Leader",
+  basePath: "/leader",
+  sections: [
+    {
+      title: "WORKSPACE",
+      items: [
+        { name: "Overview", path: "overview", icon: LayoutDashboard },
+        { name: "Projects", path: "projects", icon: Folder },
+        { name: "Tasks", path: "tasks", icon: ClipboardList },
+        { name: "Team Members", path: "team-members", icon: Users },
+      ],
+    },
+    {
+      title: "MANAGEMENT",
+      items: [
+        {
+          name: "Reports & Analytics",
+          path: "report-analytics",
+          icon: ChartColumn,
+        },
+        { name: "Activity", path: "activity", icon: Activity },
+        { name: "Team Settings", path: "settings", icon: Settings },
+      ],
+    },
+  ],
+},  
 
   // ================= TEAM MEMBER =================
   member: {
@@ -129,7 +128,12 @@ export const dashboardConfig = {
         title: "COMMUNICATION",
         items: [
           { name: "Activity", path: "activity", icon: Activity },
-          { name: "Notifications", path: "notifications", icon: Bell },
+          {
+            name: "Notifications",
+            path: "notifications",
+            icon: Bell,
+            hasNotification: true,
+          },
         ],
       },
       {

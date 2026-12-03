@@ -1,5 +1,7 @@
+
 import { Route, Routes, Navigate } from "react-router-dom";
 
+// Layouts and Route Protection
 import { Layout } from "../Components/Layout";
 import { PrivateRoute } from "../Components/PrivateRoute";
 import { PublicRoute } from "../Components/PublicRoute";
@@ -17,6 +19,7 @@ import { ErrorPage } from "../Pages/ErrorPage";
 import { Login } from "../Pages/Login";
 import { Signup } from "../Pages/Signup";
 
+// Organization and Team
 import TeamOnboarding from "../Components/Team/TeamOnboarding";
 import OrganizationDashboard from "../Pages/OrganizationDashboard";
 
@@ -31,20 +34,20 @@ import { MyProfile } from "../Components/Member/pages/MyProfile";
 import { Settings as MemberSettings } from "../Components/Member/pages/Settings";
 
 // Leader Dashboard
-import Overview from "../Components/leader/pages/Overview";
-import Setting from "../Components/leader/pages/Settings";
-import Tasks from "../Components/leader/pages/Tasks";
-import TeamMembers from "../Components/leader/pages/TeamMembers";
-import Projects from "../Components/leader/pages/Projects";
-import Activitys from "../Components/leader/pages/Activity";
-import ReportAnalytics from "../Components/leader/pages/Report&Analytics";
-
+import   Overview  from "../Components/leader/pages/Overview";
+import   Setting  from "../Components/leader/pages/Settings";
+import   Tasks  from "../Components/leader/pages/Tasks";
+import   TeamMembers  from "../Components/leader/pages/TeamMembers";
+import   Projects  from "../Components/leader/pages/Projects";
+import  OwnerActivity  from "../Components/leader/pages/Activity";
+import   ReportAnalytics  from "../Components/leader/pages/Report&Analytics";
 
 export const AllRoutes = () => {
   return (
     <Routes>
 
-      {/* PUBLIC ROUTES */}
+      {/* ================= PUBLIC ROUTES ================= */}
+
       <Route element={<PublicRoute />}>
         <Route element={<Layout />}>
           <Route path="/login" element={<Login />} />
@@ -52,70 +55,121 @@ export const AllRoutes = () => {
         </Route>
       </Route>
 
-      {/* PROTECTED ROUTES */}
+
+      {/* ================= PROTECTED ROUTES ================= */}
+
       <Route element={<PrivateRoute />}>
 
         {/* MAIN APPLICATION */}
+
         <Route element={<Layout />}>
           <Route path="/" element={<Home />} />
+
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/profile" element={<Profile />} />
 
+          {/* Organization Dashboard */}
           <Route
             path="/org/:orgId"
             element={<OrganizationDashboard />}
           />
 
+          {/* Team Onboarding */}
           <Route
             path="/org/:orgId/team-onboarding"
             element={<TeamOnboarding />}
           />
         </Route>
 
-        {/* MEMBER DASHBOARD */}
+
+        {/* ================= MEMBER DASHBOARD ================= */}
+
         <Route path="/member" element={<MemberLayout />}>
 
+          {/* Default Member Route */}
           <Route
             index
             element={<Navigate to="overview" replace />}
           />
 
-          <Route path="overview" element={<MemberDashboard />} />
-          <Route path="tasks" element={<MyTasks />} />
-          <Route path="projects" element={<Project />} />
-          <Route path="team" element={<TeamMember />} />
-          <Route path="activity" element={<MemberActivity />} />
-          <Route path="notifications" element={<Notification />} />
-          <Route path="profile" element={<MyProfile />} />
-          <Route path="settings" element={<MemberSettings />} />
-
-        </Route>
-
-        {/* LEADER DASHBOARD */}
-        <Route path="/leader" element={<LeaderLayout />}>
-
           <Route
-            index
-            element={<Navigate to="overview" replace />}
+            path="overview"
+            element={<MemberDashboard />}
           />
 
-          <Route path="overview" element={<Overview />} />
-          <Route path="settings" element={<Setting />} />
-          <Route path="tasks" element={<Tasks />} />
-          <Route path="projects" element={<Projects />} />
-          {/* <Route path="project-details" element={<ProjectDetails />} /> */}
-          <Route path="team-members" element={<TeamMembers />} />
-          <Route path="activity" element={<Activitys />} />
-          <Route path="report-analytics" element={<ReportAnalytics />} />
+          <Route
+            path="tasks"
+            element={<MyTasks />}
+          />
+
+          <Route
+            path="projects"
+            element={<Project />}
+          />
+
+          <Route
+            path="team"
+            element={<TeamMember />}
+          />
+
+          <Route
+            path="activity"
+            element={<MemberActivity />}
+          />
+
+          <Route
+            path="notifications"
+            element={<Notification />}
+          />
+
+          <Route
+            path="profile"
+            element={<MyProfile />}
+          />
+
+          <Route
+            path="settings"
+            element={<MemberSettings />}
+          />
 
         </Route>
+
+
+        {/* ================= LEADER DASHBOARD ================= */}
+<Route path="/leader" element={<LeaderLayout />}>
+
+  <Route
+    index
+    element={<Navigate to="overview" replace />}
+  />
+
+  <Route path="overview" element={<Overview />} />
+
+  <Route path="tasks" element={<Tasks />} />
+
+  <Route path="projects" element={<Projects />} />
+
+  <Route path="team-members" element={<TeamMembers />} />
+
+  <Route path="activity" element={<OwnerActivity />} />
+
+  <Route path="report-analytics" element={<ReportAnalytics />} />
+
+  <Route path="settings" element={<Setting />} />
+
+</Route>
 
       </Route>
 
-      {/* UNKNOWN ROUTES */}
-      <Route path="*" element={<ErrorPage />} />
+
+      {/* ================= UNKNOWN ROUTES ================= */}
+
+      <Route
+        path="*"
+        element={<ErrorPage />}
+      />
 
     </Routes>
   );

@@ -1,173 +1,195 @@
 
-import { useState } from "react";
-import { useParams } from "react-router-dom";
+    import { useState } from "react";
+    import { useNavigate, useParams } from "react-router-dom";
 
-import {
-  ArrowRight,
-  CircleCheck,
-  Users,
-  UserRoundPlus,
-  MessageSquare,
-} from "lucide-react";
+    import {
+      ArrowRight,
+      CircleCheck,
+      Users,
+      UserRoundPlus,
+      MessageSquare,
+    } from "lucide-react";
 
-import CreateTeam from "./CreateTeam";
-import JoinTeam from "./JoinTeam";
+    import CreateTeam from "./CreateTeam";
+    import JoinTeam from "./JoinTeam";
 
-const TeamOnboarding = () => {
-  const { orgId } = useParams();
+    const TeamOnboarding = () => {
+      const { orgId } = useParams();
+      const navigate = useNavigate();
 
-  const [activeModal, setActiveModal] = useState(null);
+      const [activeModal, setActiveModal] = useState(null);
 
-  const closeModal = () => {
-    setActiveModal(null);
-  };
+      const closeModal = () => {
+        setActiveModal(null);
+      };
 
-  // After team creation
-  const handleCreateSuccess = (team) => {
-    console.log("Created Team:", team);
+      // After successful team creation
+      const handleCreateSuccess = (team) => {
+      console.log("Created Team:", team);
 
-    // Do not close the modal here.
-    // CreateTeam displays the invitation code.
-  };
+      setActiveModal(null);
 
-  // After joining a team
-  const handleJoinSuccess = (team) => {
-    console.log("Joined Team:", team);
+      console.log("Redirecting to LEADER Dashboard");
 
-    closeModal();
-  };
+      navigate("/leader/overview", {
+        replace: true,
+        state: {
+          organizationId: orgId,
+          teamId: team?._id || team?.team?._id,
+          team,
+          role: "leader",
+        },
+      });
+    };
 
-  return (
-    <main className="relative min-h-screen overflow-hidden bg-white text-slate-900">
+      // After successfully joining a team
+      const handleJoinSuccess = (team) => {
+      console.log("Joined Team:", team);
 
-      {/* Background */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -top-40 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-indigo-900/10 blur-[120px]" />
+      setActiveModal(null);
 
-        <div className="absolute right-0 top-136 h-80 w-80 rounded-full bg-indigo-500/10 blur-[110px]" />
-      </div>
+      navigate("/member/overview", {
+        replace: true,
+        state: {
+          organizationId: orgId,
+          teamId: team?._id || team?.team?._id,
+          team,
+          role: "member",
+        },
+      });
+    };
 
-      <div className="relative mx-auto max-w-7xl px-5 py-12 sm:px-8 lg:px-12 lg:py-16">
+      return (
+        <main className="relative min-h-screen overflow-hidden bg-white text-slate-900">
 
-        {/* Header */}
-        <section className="mx-auto max-w-3xl text-center">
+          {/* Background */}
+          <div className="pointer-events-none fixed inset-0 overflow-hidden">
+            <div className="absolute -top-40 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-indigo-900/10 blur-[120px]" />
 
-          <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-purple-200 bg-purple-50 px-4 py-2 text-sm font-medium text-purple-700">
-            <MessageSquare size={16} />
-            TEAM ONBOARDING
+            <div className="absolute right-0 top-136 h-80 w-80 rounded-full bg-indigo-500/10 blur-[110px]" />
           </div>
 
-          <h1 className="text-4xl font-bold tracking-tight text-blue-950 sm:text-5xl">
-            Let's get your team started.
-          </h1>
+          <div className="relative mx-auto max-w-7xl px-5 py-12 sm:px-8 lg:px-12 lg:py-16">
 
-          <p className="mx-auto mt-6 max-w-2xl text-base leading-8 text-gray-500 sm:text-lg">
-            Create a new team or join an existing one to start
-            collaborating, managing projects, and achieving more together.
-          </p>
+            {/* Header */}
+            <section className="mx-auto max-w-3xl text-center">
 
-        </section>
-
-        {/* Team Cards */}
-        <section className="mt-12 flex justify-center">
-
-          <div className="grid w-full max-w-5xl grid-cols-1 gap-6 md:grid-cols-2">
-
-            {/* Create Team */}
-            <div className="rounded-3xl border border-[#e9defe] bg-[#f7f2ff] p-8 transition hover:-translate-y-1 hover:shadow-xl">
-
-              <div className="flex h-13 w-13 items-center justify-center rounded-2xl bg-[#7c2cf5] text-white">
-                <Users size={23} />
+              <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-purple-200 bg-purple-50 px-4 py-2 text-sm font-medium text-purple-700">
+                <MessageSquare size={16} />
+                TEAM ONBOARDING
               </div>
 
-              <h2 className="mt-7 text-2xl font-extrabold text-[#19172b]">
-                Create a Team
-              </h2>
+              <h1 className="text-4xl font-bold tracking-tight text-blue-950 sm:text-5xl">
+                Let's get your team started.
+              </h1>
 
-              <p className="mt-3 text-sm leading-6 text-[#7c879a]">
-                Start a new team, bring people together, and lead
-                your team towards success.
+              <p className="mx-auto mt-6 max-w-2xl text-base leading-8 text-gray-500 sm:text-lg">
+                Create a new team or join an existing one to start
+                collaborating, managing projects, and achieving more together.
               </p>
 
-              <div className="mt-7 flex flex-wrap items-center justify-between gap-4">
+            </section>
 
-                <div className="flex items-center gap-2 text-xs text-[#72778b]">
-                  <CircleCheck size={15} className="text-purple-600" />
-                  Become a Team Leader
+            {/* Team Cards */}
+            <section className="mt-12 flex justify-center">
+
+              <div className="grid w-full max-w-5xl grid-cols-1 gap-6 md:grid-cols-2">
+
+                {/* Create Team */}
+                <div className="rounded-3xl border border-[#e9defe] bg-[#f7f2ff] p-8 transition hover:-translate-y-1 hover:shadow-xl">
+
+                  <div className="flex h-13 w-13 items-center justify-center rounded-2xl bg-[#7c2cf5] text-white">
+                    <Users size={23} />
+                  </div>
+
+                  <h2 className="mt-7 text-2xl font-extrabold text-[#19172b]">
+                    Create a Team
+                  </h2>
+
+                  <p className="mt-3 text-sm leading-6 text-[#7c879a]">
+                    Start a new team, bring people together, and lead
+                    your team towards success.
+                  </p>
+
+                  <div className="mt-7 flex flex-wrap items-center justify-between gap-4">
+
+                    <div className="flex items-center gap-2 text-xs text-[#72778b]">
+                      <CircleCheck size={15} className="text-purple-600" />
+                      Become a Team Leader
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setActiveModal("create")}
+                      className="inline-flex items-center gap-2 rounded-2xl bg-[#7c2cf5] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#6920df]"
+                    >
+                      Create Team
+                      <ArrowRight size={16} />
+                    </button>
+
+                  </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setActiveModal("create")}
-                  className="inline-flex items-center gap-2 rounded-2xl bg-[#7c2cf5] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#6920df]"
-                >
-                  Create Team
-                  <ArrowRight size={16} />
-                </button>
+                {/* Join Team */}
+                <div className="rounded-3xl border border-[#f0edf5] bg-white p-8 transition hover:-translate-y-1 hover:shadow-xl">
 
-              </div>
-            </div>
+                  <div className="flex h-13 w-13 items-center justify-center rounded-2xl bg-[#f1e7ff] text-[#8b3df5]">
+                    <UserRoundPlus size={23} />
+                  </div>
 
-            {/* Join Team */}
-            <div className="rounded-3xl border border-[#f0edf5] bg-white p-8 transition hover:-translate-y-1 hover:shadow-xl">
+                  <h2 className="mt-7 text-2xl font-extrabold text-[#19172b]">
+                    Join a Team
+                  </h2>
 
-              <div className="flex h-13 w-13 items-center justify-center rounded-2xl bg-[#f1e7ff] text-[#8b3df5]">
-                <UserRoundPlus size={23} />
-              </div>
+                  <p className="mt-3 text-sm leading-6 text-[#7c879a]">
+                    Already have a team? Join your colleagues and start
+                    collaborating on shared projects.
+                  </p>
 
-              <h2 className="mt-7 text-2xl font-extrabold text-[#19172b]">
-                Join a Team
-              </h2>
+                  <div className="mt-7 flex flex-wrap items-center justify-between gap-4">
 
-              <p className="mt-3 text-sm leading-6 text-[#7c879a]">
-                Already have a team? Join your colleagues and start
-                collaborating on shared projects.
-              </p>
+                    <div className="flex items-center gap-2 text-xs text-[#72778b]">
+                      <CircleCheck size={15} className="text-purple-600" />
+                      Become a Team Member
+                    </div>
 
-              <div className="mt-7 flex flex-wrap items-center justify-between gap-4">
+                    <button
+                      type="button"
+                      onClick={() => setActiveModal("join")}
+                      className="inline-flex items-center gap-2 rounded-2xl border border-[#e8dafa] bg-white px-5 py-3 text-sm font-bold text-[#7c2cf5] transition hover:bg-[#f8f2ff]"
+                    >
+                      Join Team
+                      <ArrowRight size={16} />
+                    </button>
 
-                <div className="flex items-center gap-2 text-xs text-[#72778b]">
-                  <CircleCheck size={15} className="text-purple-600" />
-                  Become a Team Member
+                  </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setActiveModal("join")}
-                  className="inline-flex items-center gap-2 rounded-2xl border border-[#e8dafa] bg-white px-5 py-3 text-sm font-bold text-[#7c2cf5] transition hover:bg-[#f8f2ff]"
-                >
-                  Join Team
-                  <ArrowRight size={16} />
-                </button>
-
               </div>
-            </div>
+            </section>
 
           </div>
-        </section>
 
-      </div>
+          {/* Create Team Modal */}
+          {activeModal === "create" && (
+            <CreateTeam
+              orgId={orgId}
+              onClose={closeModal}
+              onSuccess={handleCreateSuccess}
+            />
+          )}
 
-      {/* Create Team Modal */}
-      {activeModal === "create" && (
-        <CreateTeam
-          orgId={orgId}
-          onClose={closeModal}
-          onSuccess={handleCreateSuccess}
-        />
-      )}
+          {/* Join Team Modal */}
+          {activeModal === "join" && (
+            <JoinTeam
+              orgId={orgId}
+              onClose={closeModal}
+              onSuccess={handleJoinSuccess}
+            />
+          )}
 
-      {/* Join Team Modal */}
-      {activeModal === "join" && (
-        <JoinTeam
-          orgId={orgId}
-          onClose={closeModal}
-          onSuccess={handleJoinSuccess}
-        />
-      )}
+        </main>
+      );
+    };
 
-    </main>
-  );
-};
-
-export default TeamOnboarding;
+    export default TeamOnboarding;

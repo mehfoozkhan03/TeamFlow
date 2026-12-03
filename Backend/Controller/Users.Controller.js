@@ -2,6 +2,7 @@
 const { UserModel } = require("../Model/User.model");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
+const Team = require("../Model/team.model");
 
 require("dotenv").config({
   path: ".env.production",
@@ -56,6 +57,7 @@ const Signup = async (req, res) => {
 
 // ================= LOGIN =================
 
+
 const Login = async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -95,6 +97,31 @@ const Login = async (req, res) => {
       });
     }
 
+    // Fetch user's teams and their individual roles
+    const userTeams = await Team.find({
+      "members.user": presentUser._id,
+    })
+      .select("teamName organizationId members createdAt")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const teams = userTeams.map((team) => {
+      const membership = team.members.find(
+        (member) =>
+          member.user.toString() === presentUser._id.toString()
+      );
+
+      return {
+        teamId: team._id,
+        teamName: team.teamName,
+        organizationId: team.organizationId,
+        role: membership?.role,
+      };
+    });
+
+    // Use the most recently created team as the default workspace
+    const defaultRole = teams[0]?.role || null;
+
     const token = jwt.sign(
       {
         userId: presentUser._id,
@@ -121,7 +148,9 @@ const Login = async (req, res) => {
         user: {
           id: presentUser._id,
           email: presentUser.email,
+          role: defaultRole,
         },
+        teams,
       });
 
   } catch (error) {
@@ -133,6 +162,7 @@ const Login = async (req, res) => {
     });
   }
 };
+
 
 
 // ================= GET ME =================

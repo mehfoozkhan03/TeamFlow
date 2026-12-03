@@ -82,10 +82,19 @@ const handleSubmit = async (e) => {
       );
     }
 
+    const loggedInUser = payload.user;
+
+console.log("Logged-in user:", loggedInUser);
+console.log("User role:", loggedInUser.role);
+
     // Redux loginUser should update authentication state.
     // JWT is stored in the HTTP-only cookie by the backend.
 
-    navigate("/", { replace: true });
+    if (loggedInUser.role === "leader") {
+  navigate("/leader/overview", { replace: true });
+} else {
+  navigate("/member/overview", { replace: true });
+}
 
   } catch (error) {
     console.error("Authentication failed:", error);

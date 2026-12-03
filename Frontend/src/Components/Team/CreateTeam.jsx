@@ -14,11 +14,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
-const CreateTeam = ({
-  orgId: propOrgId,
-  onClose,
-  onSuccess,
-}) => {
+const CreateTeam = ({ orgId: propOrgId, onClose, onSuccess }) => {
   const { orgId: routeOrgId } = useParams();
   const navigate = useNavigate();
 
@@ -32,19 +28,19 @@ const CreateTeam = ({
 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-
-  // Success state
   const [createdTeam, setCreatedTeam] = useState(null);
   const [copied, setCopied] = useState(false);
 
+  // Close modal
   const handleClose = () => {
     if (typeof onClose === "function") {
       onClose();
     } else if (orgId) {
-      navigate(`/org/${orgId}/teams`);
+      navigate(`/org/${orgId}`);
     }
   };
 
+  // Handle input changes
   const handleChange = (e) => {
     const { name, value } = e.target;
 
@@ -92,11 +88,11 @@ const CreateTeam = ({
         return;
       }
 
-      // Save created team and show invitation code
+      // Save team and show invitation code
       setCreatedTeam(response.team);
 
-      // Notify parent without closing the modal
-      onSuccess?.(response.team);
+      // Do not redirect here.
+      // User will redirect after clicking Go to Leader Dashboard.
 
     } catch (err) {
       console.error(
@@ -106,8 +102,8 @@ const CreateTeam = ({
 
       setError(
         err.response?.data?.message ||
-        err.message ||
-        "Failed to create team."
+          err.message ||
+          "Failed to create team."
       );
     } finally {
       setLoading(false);
@@ -117,19 +113,32 @@ const CreateTeam = ({
   // Copy invitation code
   const handleCopyCode = async () => {
     try {
-      await navigator.clipboard.writeText(
-        createdTeam.inviteCode
-      );
+      await navigator.clipboard.writeText(createdTeam.inviteCode);
 
       setCopied(true);
 
       setTimeout(() => {
         setCopied(false);
       }, 2000);
-
     } catch (err) {
       console.error("Copy failed:", err);
       setError("Unable to copy invitation code.");
+    }
+  };
+
+  // Navigate after user clicks Done
+  const handleGoToDashboard = () => {
+    if (typeof onSuccess === "function") {
+      onSuccess(createdTeam);
+    } else {
+      navigate("/leader/overview", {
+        replace: true,
+        state: {
+          organizationId: orgId,
+          teamId: createdTeam?._id || createdTeam?.team?._id,
+          team: createdTeam,
+        },
+      });
     }
   };
 
@@ -148,8 +157,7 @@ const CreateTeam = ({
         aria-labelledby="create-team-title"
         className="relative max-h-[90vh] w-full max-w-[540px] overflow-y-auto rounded-[26px] bg-[#171923] p-7 text-white shadow-2xl sm:p-9"
       >
-
-        {/* Close Button */}
+        {/* Header */}
         <div className="mb-8 flex items-center justify-between">
           <span className="text-[11px] font-bold tracking-[2px] text-purple-500">
             {createdTeam ? "TEAM CREATED" : "NEW TEAM"}
@@ -168,7 +176,6 @@ const CreateTeam = ({
         {/* SUCCESS SCREEN */}
         {createdTeam ? (
           <div className="text-center">
-
             <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-green-500/15 text-green-400">
               <ShieldCheck size={42} />
             </div>
@@ -184,7 +191,6 @@ const CreateTeam = ({
 
             {/* Team Details */}
             <div className="mt-8 rounded-2xl border border-slate-700 bg-[#222633] p-5 text-left">
-
               <p className="text-xs text-slate-400">
                 TEAM NAME
               </p>
@@ -200,7 +206,6 @@ const CreateTeam = ({
               </p>
 
               <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-purple-500/40 bg-purple-500/10 p-4">
-
                 <span className="break-all font-mono text-2xl font-bold tracking-widest text-purple-300">
                   {createdTeam.inviteCode || "Code unavailable"}
                 </span>
@@ -223,13 +228,15 @@ const CreateTeam = ({
                     </>
                   )}
                 </button>
-
               </div>
 
               {/* Expiry Date */}
               {createdTeam.inviteExpiresAt && (
                 <div className="mt-5 flex items-center gap-2 text-sm text-slate-400">
-                  <CalendarDays size={17} className="text-purple-400" />
+                  <CalendarDays
+                    size={17}
+                    className="text-purple-400"
+                  />
 
                   Invitation expires:{" "}
                   <span className="text-white">
@@ -239,7 +246,6 @@ const CreateTeam = ({
                   </span>
                 </div>
               )}
-
             </div>
 
             <p className="mt-5 text-xs leading-5 text-slate-400">
@@ -247,18 +253,17 @@ const CreateTeam = ({
               provided they are an active member of this organization.
             </p>
 
+            {/* Go to Leader Dashboard */}
             <button
               type="button"
-              onClick={handleClose}
+              onClick={handleGoToDashboard}
               className="mt-7 flex w-full items-center justify-center gap-2 rounded-[18px] bg-purple-600 px-5 py-4 text-sm font-bold text-white transition hover:bg-purple-700"
             >
-              Done
+              Go to Leader Dashboard
               <ArrowRight size={17} />
             </button>
-
           </div>
         ) : (
-
           /* CREATE TEAM FORM */
           <>
             <div className="mb-7 flex h-[58px] w-[58px] items-center justify-center rounded-2xl bg-purple-500/20 text-purple-400">
@@ -280,7 +285,6 @@ const CreateTeam = ({
               onSubmit={handleSubmit}
               className="mt-9 space-y-6"
             >
-
               {/* Team Name */}
               <div>
                 <label className="mb-2 block text-xs font-semibold text-slate-300">
@@ -341,12 +345,14 @@ const CreateTeam = ({
                 </div>
               </div>
 
+              {/* Error */}
               {error && (
                 <p role="alert" className="text-sm text-red-400">
                   {error}
                 </p>
               )}
 
+              {/* Submit */}
               <button
                 type="submit"
                 disabled={loading}
@@ -356,11 +362,9 @@ const CreateTeam = ({
 
                 {!loading && <ArrowRight size={17} />}
               </button>
-
             </form>
           </>
         )}
-
       </div>
     </div>
   );

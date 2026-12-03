@@ -2,8 +2,7 @@
 import React, { useState } from "react";
 
 // Reusable Components
-import { Sidebar } from "../../../ResuableComponents/Sidebar";
-import { Topbar } from "../../../ResuableComponents/Topbar";
+
 
 // Activity Data
 const initialActivities = [
@@ -74,7 +73,7 @@ const ActivityIcon = ({ type }) => {
 };
 
 // Main Activity Component
-const Activitys = () => {
+const OwnerActivity = () => {
   const [activities] = useState(initialActivities);
   const [filter, setFilter] = useState("All activity");
   const [showFilter, setShowFilter] = useState(false);
@@ -98,13 +97,13 @@ const Activitys = () => {
     <div className="flex min-h-screen bg-[#f8f9fc]">
 
       {/* Reusable Sidebar */}
-      <Sidebar />
+      
 
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
 
         {/* Reusable Topbar */}
-        <Topbar />
+        
 
         <main className="flex-1 p-5 md:p-7">
 
@@ -251,4 +250,4 @@ const Activitys = () => {
   );
 };
 
-export default Activitys;
+export default OwnerActivity;
