@@ -52,7 +52,7 @@ const formatDate = (date) => {
   });
 };
 
-export const Project = () => {
+export const Projects = () => {
   const { organizationId } = useOutletContext() || {};
 
   const { theme } = useTheme();

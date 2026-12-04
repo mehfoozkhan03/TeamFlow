@@ -23,7 +23,7 @@ export const Sidebar = ({
   organizations = [],
   user = {},
 }) => {
-  const { orgId } = useParams();
+  const { orgId, teamId } = useParams();
   const navigate = useNavigate();
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -32,6 +32,7 @@ export const Sidebar = ({
     dashboardConfig[role] || dashboardConfig.member;
 
   const isOwner = role === "owner";
+  const isLeader = role === "leader";
 
   // ================= USER DETAILS =================
 
@@ -60,6 +61,7 @@ export const Sidebar = ({
 
     return String(
       organization?._id ||
+      item?.organizationId?._id ||
       item?.organizationId ||
       item?.orgId ||
       ""
@@ -103,20 +105,28 @@ export const Sidebar = ({
 
     if (selectedOrgId === String(orgId)) return;
 
-    navigate(`/org/${selectedOrgId}/overview`);
+    navigate(`/org/${selectedOrgId}`);
   };
 
   // ================= NAVIGATION PATH =================
 
-  const getNavPath = (item) => {
-    if (isOwner) {
-      return orgId
-        ? `/org/${orgId}/${item.path}`
-        : "/org";
-    }
-
+  
+const getNavPath = (item) => {
+  // Team Leader navigation
+  if (isLeader) {
     return `${config.basePath}/${item.path}`;
-  };
+  }
+
+  // Organization Owner navigation
+  if (isOwner) {
+    return orgId
+      ? `/org/${orgId}/${item.path}`
+      : "/org";
+  }
+
+  // Team Member navigation
+  return `${config.basePath}/${item.path}`;
+};
 
   // ================= UI =================
 
@@ -297,6 +307,7 @@ export const Sidebar = ({
                         </div>
 
                         <div className="flex items-center gap-2">
+
                           {/* Notification Pulse */}
                           {item.hasNotification ? (
                             <span className="relative flex h-2.5 w-2.5">
@@ -309,6 +320,7 @@ export const Sidebar = ({
                               <span className="h-1.5 w-1.5 rounded-full bg-purple-600" />
                             )
                           )}
+
                         </div>
                       </>
                     )}
@@ -354,6 +366,7 @@ export const Sidebar = ({
         </div>
 
       </div>
+
     </aside>
   );
 };

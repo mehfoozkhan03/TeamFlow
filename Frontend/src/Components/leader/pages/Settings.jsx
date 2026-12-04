@@ -1,7 +1,15 @@
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useNavigate, useParams, useOutletContext } from "react-router-dom";
+import {
+  getTeamSettings,
+  updateTeamSettings,
+  refreshTeamInviteCode,
+  deleteTeam,
+  leaveTeam,
+  transferTeamLeadership,
+} from "../../../Services/LeaderServices";
 
-// Settings Tabs
 const tabs = [
   "General",
   "Members & permissions",
@@ -11,36 +19,367 @@ const tabs = [
 ];
 
 const Settings = () => {
-  const [activeTab, setActiveTab] = useState("General");
-  const [teamName, setTeamName] = useState("Nova Studio");
-  const [description, setDescription] = useState(
-    "A cross-functional team building thoughtful digital products."
-  );
-  const [visibility, setVisibility] = useState("private");
-  const [saved, setSaved] = useState(false);
+  const params = useParams();
+  const outletContext = useOutletContext() || {};
 
-  const handleSave = () => {
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2500);
+  const navigate = useNavigate();
+
+  // Support both route parameters and LeaderLayout context.
+  const currentTeam =
+    outletContext.currentTeam ||
+    outletContext.selectedTeam ||
+    {};
+
+  const orgId =
+    params.orgId ||
+    outletContext.orgId ||
+    outletContext.organizationId ||
+    currentTeam.organizationId?._id ||
+    currentTeam.organizationId ||
+    currentTeam.organization?._id ||
+    currentTeam.organization;
+
+  const teamId =
+    params.teamId ||
+    outletContext.teamId ||
+    currentTeam.teamId ||
+    currentTeam._id ||
+    currentTeam.id;
+
+  const [activeTab, setActiveTab] = useState("General");
+  const [team, setTeam] = useState(null);
+
+  const [teamName, setTeamName] = useState("");
+  const [description, setDescription] = useState("");
+
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [actionLoading, setActionLoading] = useState(false);
+
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  const [newLeaderId, setNewLeaderId] = useState("");
+
+  const currentUserId =
+  team?.currentUserId ||
+  team?.membership?.user?._id ||
+  team?.membership?.user ||
+  outletContext.user?._id ||
+  outletContext.user?.id;
+
+const currentRole =
+  team?.currentUserRole ||
+  team?.membership?.role ||
+  team?.userRole ||
+  outletContext.role;
+
+const isLeader = currentRole === "leader";
+
+  // Load team settings
+  const fetchTeam = async () => {
+    if (!orgId || !teamId) {
+      setError("Organization ID or Team ID is missing.");
+      setLoading(false);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError("");
+
+      const response = await getTeamSettings(orgId, teamId);
+
+      const teamData =
+        response?.team ||
+        response?.data?.team ||
+        response?.data ||
+        response;
+
+      if (!teamData) {
+        throw new Error("Team data was not returned by the server.");
+      }
+
+      setTeam(teamData);
+      setTeamName(teamData.teamName || "");
+      setDescription(teamData.description || "");
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+        err.message ||
+        "Failed to load team settings."
+      );
+    } finally {
+      setLoading(false);
+    }
   };
+
+  useEffect(() => {
+    fetchTeam();
+  }, [orgId, teamId]);
+
+  const showSuccess = (message) => {
+    setSuccess(message);
+    setError("");
+  };
+
+  // Update team information
+  const handleSave = async () => {
+    if (!teamName.trim()) {
+      setError("Team name is required.");
+      return;
+    }
+
+    try {
+      setSaving(true);
+      setError("");
+      setSuccess("");
+
+      const response = await updateTeamSettings(orgId, teamId, {
+        teamName: teamName.trim(),
+        description: description.trim(),
+      });
+
+      const updatedTeam =
+        response?.team ||
+        response?.data?.team;
+
+      if (updatedTeam) {
+        setTeam((previous) => ({
+          ...previous,
+          ...updatedTeam,
+        }));
+        setTeamName(updatedTeam.teamName || teamName);
+        setDescription(updatedTeam.description || description);
+      } else {
+        await fetchTeam();
+      }
+
+      showSuccess("Team settings updated successfully.");
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+        "Failed to update team settings."
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Refresh invitation code
+  const handleRefreshCode = async () => {
+    const confirmed = window.confirm(
+      "Generate a new invitation code? The previous code may stop working."
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setActionLoading(true);
+      setError("");
+      setSuccess("");
+
+      const response = await refreshTeamInviteCode(orgId, teamId);
+
+      const updatedTeam =
+        response?.team ||
+        response?.data?.team;
+
+      const newCode =
+        response?.inviteCode ||
+        response?.data?.inviteCode ||
+        updatedTeam?.inviteCode;
+
+      if (newCode) {
+        setTeam((previous) => ({
+          ...previous,
+          ...(updatedTeam || {}),
+          inviteCode: newCode,
+        }));
+      } else {
+        await fetchTeam();
+      }
+
+      showSuccess("Invitation code refreshed.");
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+        "Failed to refresh invitation code."
+      );
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleCopyCode = async () => {
+    if (!team?.inviteCode) {
+      setError("No invitation code is available.");
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(team.inviteCode);
+      showSuccess("Invitation code copied.");
+    } catch {
+      setError("Could not copy the invitation code.");
+    }
+  };
+
+  // Delete team
+  const handleDeleteTeam = async () => {
+    const confirmed = window.confirm(
+      `Permanently delete "${team?.teamName}"? This action cannot be undone.`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setActionLoading(true);
+      setError("");
+
+      await deleteTeam(orgId, teamId);
+
+      navigate(`/org/${orgId}/team-onboarding`, {
+        replace: true,
+      });
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+        "Failed to delete team."
+      );
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Leave team
+  const handleLeaveTeam = async () => {
+    const confirmed = window.confirm(
+      "Are you sure you want to leave this team?"
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setActionLoading(true);
+      setError("");
+
+      await leaveTeam(orgId, teamId);
+
+      navigate(`/org/${orgId}/team-onboarding`, {
+        replace: true,
+      });
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+        "Failed to leave team."
+      );
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Transfer leadership
+  const handleTransferLeadership = async () => {
+    if (!newLeaderId) {
+      setError("Select a team member first.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      "Transfer team leadership to this member?"
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setActionLoading(true);
+      setError("");
+
+      await transferTeamLeadership(
+        orgId,
+        teamId,
+        newLeaderId
+      );
+
+      await fetchTeam();
+      setNewLeaderId("");
+      showSuccess("Team leadership transferred.");
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+        "Failed to transfer leadership."
+      );
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const members = Array.isArray(team?.members)
+    ? team.members
+    : [];
+
+  const getMemberUser = (member) =>
+    member?.user || member?.member || member;
+
+  const getMemberId = (member) => {
+    const user = getMemberUser(member);
+    return user?._id || user?.id || "";
+  };
+
+  const getMemberName = (member) => {
+    const user = getMemberUser(member);
+    return user?.name || user?.fullName || user?.email || "Unknown member";
+  };
+
+  const getMemberEmail = (member) => {
+    const user = getMemberUser(member);
+    return user?.email || "";
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#f8f9fc]">
+        <p className="text-sm text-gray-500">Loading team settings...</p>
+      </div>
+    );
+  }
+
+  if (!team) {
+    return (
+      <div className="min-h-screen bg-[#f8f9fc] p-6">
+        <p className="text-sm text-red-500">
+          {error || "Team not found."}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#f8f9fc] p-5 md:p-7">
-
-      {/* Page Header */}
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-gray-900">
           Team Settings
         </h1>
         <p className="text-xs text-gray-500 mt-2">
-          Manage your team details, permissions and workspace preferences.
+          Manage your team details, members and workspace preferences.
         </p>
       </div>
 
-      {/* Settings Layout */}
-      <div className="grid grid-cols-1 md:grid-cols-[180px_minmax(0,580px)] gap-5 max-w-5xl">
+      {(error || success) && (
+        <div
+          className={`max-w-5xl mb-4 rounded-lg px-4 py-3 text-xs ${
+            error
+              ? "bg-red-50 text-red-600 border border-red-100"
+              : "bg-green-50 text-green-700 border border-green-100"
+          }`}
+        >
+          {error || success}
+        </div>
+      )}
 
-        {/* Settings Navigation */}
+      <div className="grid grid-cols-1 md:grid-cols-[180px_minmax(0,580px)] gap-5 max-w-5xl">
+        {/* Tabs */}
         <aside className="flex md:flex-col gap-2 overflow-x-auto md:overflow-visible pb-2 md:pb-0 h-fit">
           {tabs.map((tab) => (
             <button
@@ -61,41 +400,34 @@ const Settings = () => {
           ))}
         </aside>
 
-        {/* Settings Content */}
         <div className="min-w-0">
-
-          {/* GENERAL SETTINGS */}
+          {/* GENERAL */}
           {activeTab === "General" && (
             <div className="space-y-4">
-
-              {/* Team Information */}
               <div className="bg-white border border-gray-200 rounded-xl p-5">
-
                 <h2 className="text-sm font-semibold text-gray-800">
                   Team information
                 </h2>
 
                 <p className="text-[10px] text-gray-400 mt-1 mb-5">
-                  Update your team's basic information and details.
+                  Update your team's basic information.
                 </p>
 
-                {/* Team Icon */}
                 <div className="flex items-center gap-3 mb-5">
                   <div className="w-12 h-12 rounded-xl bg-violet-600 text-white flex items-center justify-center text-lg font-bold">
-                    N
+                    {teamName?.charAt(0)?.toUpperCase() || "T"}
                   </div>
 
                   <div>
-                    <button className="px-4 py-2 border border-gray-200 rounded-lg text-xs font-medium hover:bg-gray-50">
-                      Change icon
-                    </button>
+                    <p className="text-xs font-semibold text-gray-700">
+                      {teamName || "Team"}
+                    </p>
                     <p className="text-[9px] text-gray-400 mt-1">
-                      PNG, JPG or SVG. Max 2MB.
+                      Team icon upload is not configured in the current backend.
                     </p>
                   </div>
                 </div>
 
-                {/* Team Name */}
                 <div className="mb-4">
                   <label className="block text-xs font-semibold text-gray-700 mb-2">
                     Team name
@@ -105,12 +437,12 @@ const Settings = () => {
                     type="text"
                     value={teamName}
                     onChange={(e) => setTeamName(e.target.value)}
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-xs outline-none focus:border-violet-500"
+                    disabled={!isLeader}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-xs outline-none focus:border-violet-500 disabled:bg-gray-100"
                     placeholder="Enter team name"
                   />
                 </div>
 
-                {/* Description */}
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 mb-2">
                     Team description
@@ -120,7 +452,8 @@ const Settings = () => {
                     rows="3"
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    className="w-full border border-gray-200 rounded-lg px-3 py-3 text-xs outline-none resize-y focus:border-violet-500"
+                    disabled={!isLeader}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-3 text-xs outline-none resize-y focus:border-violet-500 disabled:bg-gray-100"
                     placeholder="Enter team description"
                   />
                 </div>
@@ -128,138 +461,77 @@ const Settings = () => {
                 <div className="flex justify-end border-t border-gray-100 mt-5 pt-4">
                   <button
                     onClick={handleSave}
-                    className="px-5 py-2.5 bg-violet-600 text-white rounded-lg text-xs font-semibold hover:bg-violet-700"
+                    disabled={!isLeader || saving}
+                    className="px-5 py-2.5 bg-violet-600 text-white rounded-lg text-xs font-semibold hover:bg-violet-700 disabled:opacity-50"
                   >
-                    {saved ? "Saved!" : "Save changes"}
+                    {saving ? "Saving..." : "Save changes"}
                   </button>
                 </div>
+
+                {!isLeader && (
+                  <p className="text-[10px] text-gray-400 mt-3">
+                    Only the team leader can edit team information.
+                  </p>
+                )}
               </div>
 
-              {/* Team Visibility */}
               <div className="bg-white border border-gray-200 rounded-xl p-5">
-
                 <h2 className="text-sm font-semibold text-gray-800">
                   Team visibility
                 </h2>
-
-                <p className="text-[10px] text-gray-400 mt-1 mb-5">
-                  Choose who can find and join this workspace.
+                <p className="text-[10px] text-gray-400 mt-2">
+                  Visibility is not currently supported by your Team schema.
+                  Add a visibility field and backend update logic before enabling
+                  this setting.
                 </p>
-
-                <label className="flex items-start gap-3 py-3 border-t border-gray-100 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="visibility"
-                    value="private"
-                    checked={visibility === "private"}
-                    onChange={(e) => setVisibility(e.target.value)}
-                    className="mt-1 accent-violet-600"
-                  />
-
-                  <div>
-                    <p className="text-xs font-semibold text-gray-700">
-                      Private team
-                    </p>
-                    <p className="text-[10px] text-gray-400 mt-1">
-                      Only invited members can access this team.
-                    </p>
-                  </div>
-                </label>
-
-                <label className="flex items-start gap-3 py-3 border-t border-gray-100 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="visibility"
-                    value="organization"
-                    checked={visibility === "organization"}
-                    onChange={(e) => setVisibility(e.target.value)}
-                    className="mt-1 accent-violet-600"
-                  />
-
-                  <div>
-                    <p className="text-xs font-semibold text-gray-700">
-                      Organization visible
-                    </p>
-                    <p className="text-[10px] text-gray-400 mt-1">
-                      Anyone in your organization can request access.
-                    </p>
-                  </div>
-                </label>
-
-                <div className="flex justify-end border-t border-gray-100 mt-2 pt-4">
-                  <button
-                    onClick={handleSave}
-                    className="px-5 py-2.5 bg-violet-600 text-white rounded-lg text-xs font-semibold hover:bg-violet-700"
-                  >
-                    Save changes
-                  </button>
-                </div>
-              </div>
-
-              {/* Danger Zone */}
-              <div className="bg-white border border-red-200 rounded-xl p-5">
-
-                <h2 className="text-sm font-semibold text-red-500">
-                  Danger zone
-                </h2>
-
-                {/* Delete Team */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-red-100 mt-4 pt-4">
-                  <div>
-                    <h3 className="text-xs font-semibold text-gray-800">
-                      Delete this team
-                    </h3>
-                    <p className="text-[10px] text-gray-400 mt-1">
-                      Permanently delete Nova Studio and all of its data. This cannot be undone.
-                    </p>
-                  </div>
-
-                  <button
-                    onClick={() => window.alert("Connect delete team API here.")}
-                    className="px-4 py-2 border border-red-200 text-red-500 rounded-lg text-xs font-medium hover:bg-red-50 whitespace-nowrap"
-                  >
-                    Delete team
-                  </button>
-                </div>
-
-                {/* Leave Team */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-red-100 mt-4 pt-4">
-                  <div>
-                    <h3 className="text-xs font-semibold text-gray-800">
-                      Leave team
-                    </h3>
-                    <p className="text-[10px] text-gray-400 mt-1">
-                      Leave this team and stop receiving updates.
-                    </p>
-                  </div>
-
-                  <button
-                    onClick={() => window.alert("Connect leave team API here.")}
-                    className="px-4 py-2 border border-gray-200 text-gray-700 rounded-lg text-xs font-medium hover:bg-gray-50 whitespace-nowrap"
-                  >
-                    Transfer ownership
-                  </button>
-                </div>
-
               </div>
             </div>
           )}
 
-          {/* MEMBERS & PERMISSIONS */}
+          {/* MEMBERS */}
           {activeTab === "Members & permissions" && (
             <div className="bg-white border border-gray-200 rounded-xl p-5">
-              <h2 className="text-sm font-semibold">Members & permissions</h2>
-              <p className="text-xs text-gray-400 mt-2">
-                Manage team member access and permissions.
+              <h2 className="text-sm font-semibold">
+                Members & permissions
+              </h2>
+
+              <p className="text-xs text-gray-400 mt-2 mb-5">
+                Current team members and their assigned roles.
               </p>
 
-              <div className="mt-5 space-y-3">
-                {["Team Leader", "Team Members", "Project Access"].map((role) => (
-                  <div key={role} className="flex justify-between items-center border-t border-gray-100 pt-4">
-                    <span className="text-xs font-medium text-gray-700">{role}</span>
-                    <span className="text-xs text-violet-600">Manage</span>
-                  </div>
-                ))}
+              <div className="space-y-3">
+                {members.length === 0 ? (
+                  <p className="text-xs text-gray-400">
+                    No team members found.
+                  </p>
+                ) : (
+                  members.map((member, index) => (
+                    <div
+                      key={member._id || getMemberId(member) || index}
+                      className="flex items-center justify-between gap-3 border-t border-gray-100 pt-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-gray-700 truncate">
+                          {getMemberName(member)}
+                        </p>
+                        <p className="text-[10px] text-gray-400 truncate">
+                          {getMemberEmail(member)}
+                        </p>
+                      </div>
+
+                      <span className="text-[10px] px-3 py-1 rounded-full bg-violet-50 text-violet-700 capitalize">
+                        {member.role || "member"}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="border-t border-gray-100 mt-5 pt-4">
+                <p className="text-[10px] text-gray-400">
+                  Your current Team model supports leader and member roles.
+                  Fine-grained project permissions are not configured here.
+                </p>
               </div>
             </div>
           )}
@@ -267,9 +539,12 @@ const Settings = () => {
           {/* INVITATION CODE */}
           {activeTab === "Invitation code" && (
             <div className="bg-white border border-gray-200 rounded-xl p-5">
-              <h2 className="text-sm font-semibold">Invitation code</h2>
+              <h2 className="text-sm font-semibold">
+                Invitation code
+              </h2>
+
               <p className="text-xs text-gray-400 mt-2">
-                Share an invitation code with people you want to add to your team.
+                Share this code with people you want to add to your team.
               </p>
 
               <div className="mt-5">
@@ -280,16 +555,29 @@ const Settings = () => {
                 <div className="flex gap-2 mt-2">
                   <input
                     readOnly
-                    value="NOVA-TEAM-2026"
+                    value={team.inviteCode || ""}
+                    placeholder="No invitation code"
                     className="flex-1 min-w-0 border border-gray-200 rounded-lg px-3 py-2.5 text-xs bg-gray-50"
                   />
+
                   <button
-                    onClick={() => navigator.clipboard.writeText("NOVA-TEAM-2026")}
-                    className="px-4 py-2 bg-violet-600 text-white rounded-lg text-xs"
+                    onClick={handleCopyCode}
+                    disabled={!team.inviteCode}
+                    className="px-4 py-2 bg-violet-600 text-white rounded-lg text-xs disabled:opacity-50"
                   >
                     Copy
                   </button>
                 </div>
+
+                {isLeader && (
+                  <button
+                    onClick={handleRefreshCode}
+                    disabled={actionLoading}
+                    className="mt-4 px-4 py-2 border border-gray-200 rounded-lg text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                  >
+                    {actionLoading ? "Please wait..." : "Generate new code"}
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -297,62 +585,111 @@ const Settings = () => {
           {/* NOTIFICATIONS */}
           {activeTab === "Notifications" && (
             <div className="bg-white border border-gray-200 rounded-xl p-5">
-              <h2 className="text-sm font-semibold">Notifications</h2>
-              <p className="text-xs text-gray-400 mt-2 mb-5">
-                Manage your team notification preferences.
+              <h2 className="text-sm font-semibold">
+                Notifications
+              </h2>
+
+              <p className="text-xs text-gray-400 mt-2">
+                Notification preferences are not yet stored in your Team
+                model or user preferences API.
               </p>
-
-              {["Task updates", "Project updates", "Member activities", "Team announcements"].map((item) => (
-                <label key={item} className="flex justify-between items-center border-t border-gray-100 py-4">
-                  <span className="text-xs font-medium text-gray-700">{item}</span>
-                  <input type="checkbox" defaultChecked className="accent-violet-600 w-4 h-4" />
-                </label>
-              ))}
-
-              <div className="flex justify-end border-t border-gray-100 pt-4">
-                <button onClick={handleSave} className="px-5 py-2.5 bg-violet-600 text-white rounded-lg text-xs">
-                  {saved ? "Saved!" : "Save changes"}
-                </button>
-              </div>
             </div>
           )}
 
-          {/* DANGER ZONE TAB */}
+          {/* DANGER ZONE */}
           {activeTab === "Danger zone" && (
             <div className="bg-white border border-red-200 rounded-xl p-5">
-              <h2 className="text-sm font-semibold text-red-500">Danger zone</h2>
+              <h2 className="text-sm font-semibold text-red-500">
+                Danger zone
+              </h2>
+
               <p className="text-xs text-gray-400 mt-2">
-                Actions in this section may permanently affect your team.
+                These actions affect team membership and ownership.
               </p>
 
-              <div className="border-t border-red-100 mt-5 pt-5">
-                <h3 className="text-xs font-semibold">Delete this team</h3>
-                <p className="text-xs text-gray-400 mt-2">
-                  Permanently delete this team and its data.
-                </p>
-                <button
-                  onClick={() => window.alert("Connect delete team API here.")}
-                  className="mt-3 px-4 py-2 border border-red-200 text-red-500 rounded-lg text-xs"
-                >
-                  Delete team
-                </button>
-              </div>
+              {isLeader && (
+                <>
+                  <div className="border-t border-red-100 mt-5 pt-5">
+                    <h3 className="text-xs font-semibold">
+                      Delete this team
+                    </h3>
+                    <p className="text-xs text-gray-400 mt-2">
+                      Permanently delete this team and its data.
+                    </p>
 
-              <div className="border-t border-red-100 mt-5 pt-5">
-                <h3 className="text-xs font-semibold">Transfer ownership</h3>
-                <p className="text-xs text-gray-400 mt-2">
-                  Transfer team ownership to another team member.
-                </p>
-                <button
-                  onClick={() => window.alert("Connect ownership transfer API here.")}
-                  className="mt-3 px-4 py-2 border border-gray-200 rounded-lg text-xs"
-                >
-                  Transfer ownership
-                </button>
-              </div>
+                    <button
+                      onClick={handleDeleteTeam}
+                      disabled={actionLoading}
+                      className="mt-3 px-4 py-2 border border-red-200 text-red-500 rounded-lg text-xs disabled:opacity-50"
+                    >
+                      Delete team
+                    </button>
+                  </div>
+
+                  <div className="border-t border-red-100 mt-5 pt-5">
+                    <h3 className="text-xs font-semibold">
+                      Transfer leadership
+                    </h3>
+
+                    <p className="text-xs text-gray-400 mt-2">
+                      Select a member to become the new team leader.
+                    </p>
+
+                    <select
+                      value={newLeaderId}
+                      onChange={(e) => setNewLeaderId(e.target.value)}
+                      className="w-full mt-3 border border-gray-200 rounded-lg px-3 py-2.5 text-xs outline-none focus:border-violet-500"
+                    >
+                      <option value="">Select a team member</option>
+
+                      {members
+                        .filter(
+                          (member) =>
+                            member.role !== "leader" &&
+                            getMemberId(member)
+                        )
+                        .map((member, index) => (
+                          <option
+                            key={member._id || getMemberId(member) || index}
+                            value={getMemberId(member)}
+                          >
+                            {getMemberName(member)}
+                          </option>
+                        ))}
+                    </select>
+
+                    <button
+                      onClick={handleTransferLeadership}
+                      disabled={!newLeaderId || actionLoading}
+                      className="mt-3 px-4 py-2 border border-gray-200 rounded-lg text-xs disabled:opacity-50"
+                    >
+                      Transfer leadership
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {!isLeader && (
+                <div className="border-t border-red-100 mt-5 pt-5">
+                  <h3 className="text-xs font-semibold">
+                    Leave team
+                  </h3>
+
+                  <p className="text-xs text-gray-400 mt-2">
+                    Leave this team and stop receiving team updates.
+                  </p>
+
+                  <button
+                    onClick={handleLeaveTeam}
+                    disabled={actionLoading}
+                    className="mt-3 px-4 py-2 border border-red-200 text-red-500 rounded-lg text-xs disabled:opacity-50"
+                  >
+                    Leave team
+                  </button>
+                </div>
+              )}
             </div>
           )}
-
         </div>
       </div>
     </div>

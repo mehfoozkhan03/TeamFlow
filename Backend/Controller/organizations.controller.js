@@ -1,15 +1,14 @@
 
-const mongoose = require("mongoose");
 
 const crypto = require("crypto");
 
+const mongoose = require("mongoose");
 const Organization = require("../Model/organizations.model");
 const OrganizationMember = require("../Model/organizationMembers.model");
-
 const Project = require("../Model/projects.model");
 const Task = require("../Model/tasks.model");
 const Activity = require("../Model/activities.model");
-
+const Team = require("../Model/team.model");
 
 
 // ==========================================
@@ -766,6 +765,367 @@ exports.getOrganizationDashboard = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to fetch organization dashboard",
+    });
+  }
+};
+
+
+// ==========================================
+// LEADER REPORT ANALYTICS
+// GET /api/organizations/:organizationId/reports/analytics
+// ==========================================
+
+// Leader report analytics
+// GET /api/organizations/:organizationId/reports/analytics?range=7d|30d|90d|all
+exports.getLeaderReportAnalytics = async (req, res) => {
+  try {
+    const { organizationId } = req.params;
+    const userId = req.user?._id || req.user?.userId;
+
+    if (!mongoose.isValidObjectId(organizationId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid organization ID.",
+      });
+    }
+
+    if (!userId || !mongoose.isValidObjectId(userId)) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized. Please login.",
+      });
+    }
+
+    const organizationObjectId = new mongoose.Types.ObjectId(organizationId);
+    const userObjectId = new mongoose.Types.ObjectId(userId);
+
+    // Use the same active-membership rule as the activities controller.
+    const membership = await OrganizationMember.findOne({
+      organization: organizationObjectId,
+      user: userObjectId,
+      status: "active",
+    }).lean();
+
+    if (!membership) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not an active member of this organization.",
+      });
+    }
+
+    // Do not assume the Organization schema has a status field.
+    const organization = await Organization.findById(organizationObjectId)
+      .select("name")
+      .lean();
+
+    if (!organization) {
+      return res.status(404).json({
+        success: false,
+        message: "Organization not found.",
+      });
+    }
+
+    const allowedRanges = ["7d", "30d", "90d", "all"];
+    const range = allowedRanges.includes(req.query.range)
+      ? req.query.range
+      : "30d";
+
+    const now = new Date();
+    let startDate = null;
+
+    if (range !== "all") {
+      startDate = new Date(now);
+      startDate.setDate(startDate.getDate() - Number.parseInt(range, 10));
+    }
+
+    // This date range filters tasks created during the selected period.
+    const createdDateMatch = startDate
+      ? { createdAt: { $gte: startDate, $lte: now } }
+      : {};
+
+    // Completion metrics use completedAt, not updatedAt.
+    const completedDateMatch = startDate
+      ? { completedAt: { $gte: startDate, $lte: now } }
+      : {};
+
+    const [
+      totalProjects,
+      activeProjects,
+      totalTasks,
+      taskStatus,
+      completedTasks,
+      overdueTasks,
+      projectPerformance,
+      completionTrend,
+      teams,
+      workloadData,
+      recentActivities,
+    ] = await Promise.all([
+      Project.countDocuments({
+        organization: organizationObjectId,
+        status: { $ne: "archived" },
+      }),
+
+      Project.countDocuments({
+        organization: organizationObjectId,
+        status: "active",
+      }),
+
+      Task.countDocuments({
+        organization: organizationObjectId,
+        ...createdDateMatch,
+      }),
+
+      Task.aggregate([
+        {
+          $match: {
+            organization: organizationObjectId,
+            ...createdDateMatch,
+          },
+        },
+        {
+          $group: {
+            _id: "$status",
+            count: { $sum: 1 },
+          },
+        },
+      ]),
+
+      Task.countDocuments({
+        organization: organizationObjectId,
+        status: "done",
+        ...completedDateMatch,
+      }),
+
+      Task.countDocuments({
+        organization: organizationObjectId,
+        ...createdDateMatch,
+        status: { $ne: "done" },
+        dueDate: { $lt: now },
+      }),
+
+      Project.aggregate([
+        {
+          $match: {
+            organization: organizationObjectId,
+            status: { $ne: "archived" },
+          },
+        },
+        {
+          $lookup: {
+            from: Task.collection.name,
+            let: { projectId: "$_id" },
+            pipeline: [
+              {
+                $match: {
+                  $expr: { $eq: ["$project", "$$projectId"] },
+                  organization: organizationObjectId,
+                  ...createdDateMatch,
+                },
+              },
+              {
+                $group: {
+                  _id: null,
+                  totalTasks: { $sum: 1 },
+                  completedTasks: {
+                    $sum: {
+                      $cond: [{ $eq: ["$status", "done"] }, 1, 0],
+                    },
+                  },
+                },
+              },
+            ],
+            as: "taskStats",
+          },
+        },
+        {
+          $project: {
+            _id: 1,
+            name: 1,
+            key: 1,
+            status: 1,
+            totalTasks: {
+              $ifNull: [{ $arrayElemAt: ["$taskStats.totalTasks", 0] }, 0],
+            },
+            completedTasks: {
+              $ifNull: [
+                { $arrayElemAt: ["$taskStats.completedTasks", 0] },
+                0,
+              ],
+            },
+          },
+        },
+        {
+          $addFields: {
+            completionRate: {
+              $cond: [
+                { $gt: ["$totalTasks", 0] },
+                {
+                  $round: [
+                    {
+                      $multiply: [
+                        { $divide: ["$completedTasks", "$totalTasks"] },
+                        100,
+                      ],
+                    },
+                    0,
+                  ],
+                },
+                0,
+              ],
+            },
+          },
+        },
+        { $sort: { totalTasks: -1, name: 1 } },
+      ]),
+
+      Task.aggregate([
+        {
+          $match: {
+            organization: organizationObjectId,
+            status: "done",
+            completedAt: { $ne: null, ...completedDateMatch.completedAt },
+          },
+        },
+        {
+          $group: {
+            _id: {
+              $dateToString: {
+                format: range === "all" ? "%Y-%m" : "%Y-%m-%d",
+                date: "$completedAt",
+              },
+            },
+            completedTasks: { $sum: 1 },
+          },
+        },
+        { $sort: { _id: 1 } },
+        {
+          $project: {
+            _id: 0,
+            date: "$_id",
+            completedTasks: 1,
+          },
+        },
+      ]),
+
+      Team.find({ organizationId: organizationObjectId })
+        .populate("leader", "name email")
+        .populate("members.user", "name email")
+        .lean(),
+
+      Task.aggregate([
+        {
+          $match: {
+            organization: organizationObjectId,
+            ...createdDateMatch,
+          },
+        },
+        { $unwind: "$assignees" },
+        {
+          $group: {
+            _id: "$assignees",
+            assignedTasks: { $sum: 1 },
+            completedTasks: {
+              $sum: {
+                $cond: [{ $eq: ["$status", "done"] }, 1, 0],
+              },
+            },
+          },
+        },
+      ]),
+
+      Activity.find({ organization: organizationObjectId })
+        .populate("actor", "name email")
+        .populate("project", "name")
+        .populate("task", "title")
+        .sort({ createdAt: -1, _id: -1 })
+        .limit(10)
+        .lean(),
+    ]);
+
+    const workloadMap = new Map(
+      workloadData.map((item) => [String(item._id), item])
+    );
+
+    const teamWorkload = teams.map((team) => {
+      const users = new Map();
+
+      if (team.leader?._id) {
+        users.set(String(team.leader._id), team.leader);
+      }
+
+      (team.members || []).forEach((member) => {
+        if (member.user?._id) {
+          users.set(String(member.user._id), member.user);
+        }
+      });
+
+      return {
+        teamId: team._id,
+        teamName: team.teamName,
+        members: Array.from(users.values()).map((user) => {
+          const workload = workloadMap.get(String(user._id));
+
+          return {
+            userId: user._id,
+            name: user.name || user.email || "Unknown member",
+            email: user.email || "",
+            assignedTasks: workload?.assignedTasks || 0,
+            completedTasks: workload?.completedTasks || 0,
+          };
+        }),
+      };
+    });
+
+    const completedInSelectedTaskSet = taskStatus.reduce(
+      (total, item) => total + (item._id === "done" ? item.count : 0),
+      0
+    );
+
+    const completionRate =
+      totalTasks > 0
+        ? Math.round((completedInSelectedTaskSet / totalTasks) * 100)
+        : 0;
+
+    return res.status(200).json({
+      success: true,
+      message: "Leader report analytics fetched successfully.",
+      data: {
+        organization,
+        range,
+        summary: {
+          totalProjects,
+          activeProjects,
+          totalTasks,
+          completedTasks,
+          overdueTasks,
+          completionRate,
+          totalTeams: teams.length,
+        },
+        taskStatus: taskStatus.map((item) => ({
+          status: item._id,
+          count: item.count,
+        })),
+        projectPerformance,
+        completionTrend,
+        teamWorkload,
+        recentActivities,
+      },
+    });
+  } catch (error) {
+    console.error("========== LEADER ANALYTICS ERROR ==========");
+    console.error("Error name:", error.name);
+    console.error("Error message:", error.message);
+    console.error("Stack:", error.stack);
+    console.error("=============================================");
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch leader report analytics.",
+      error:
+        process.env.NODE_ENV === "development"
+          ? error.message
+          : undefined,
     });
   }
 };

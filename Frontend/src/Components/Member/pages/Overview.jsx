@@ -14,7 +14,6 @@ import {
 
 import { StatisticCard } from "../components/StatisticCard";
 import { WelcomeBanner } from "../components/WelcomeBanner";
-import { TaskTable } from "../components/TaskTable";
 
 import { OrganizationAccessDenied } from "../OrganizationAccessDenied";
 
@@ -34,6 +33,15 @@ const statusLabels = {
   blocked: "Blocked",
   done: "Completed",
 };
+
+// Safely handle either a populated project object or a plain project ID.
+const getProjectName = (project) => {
+  if (!project) return "No project";
+  if (typeof project === "string") return "Project";
+  return project.name || project.title || project.key || "No project";
+};
+
+const getTaskId = (task) => task?._id || task?.id;
 
 const getToday = () => {
   const date = new Date();
@@ -155,7 +163,7 @@ export const MemberDashboard = () => {
           ...task,
           id: task._id,
           statusLabel: statusLabels[task.status] || task.status,
-          projectName: task.project?.name || "Unknown project",
+          projectName: getProjectName(task.project || task.projectId),
         }))
       );
 
@@ -324,7 +332,7 @@ export const MemberDashboard = () => {
   const projectStats = projects.map((project) => {
     const projectTasks = tasks.filter(
       (task) =>
-        String(task.project?._id || task.project) ===
+        String(task.project?._id || task.projectId?._id || task.projectId || task.project) ===
         String(project._id)
     );
 
@@ -444,11 +452,78 @@ export const MemberDashboard = () => {
           <p className="p-5 text-center text-sm text-slate-400">
             Loading tasks...
           </p>
+        ) : tasks.length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[650px] text-left">
+              <thead className={isDark ? "bg-slate-800/70" : "bg-slate-50"}>
+                <tr className={`text-[10px] uppercase tracking-wide ${descriptionStyle}`}>
+                  <th className="px-5 py-3 font-semibold">Task</th>
+                  <th className="px-5 py-3 font-semibold">Project</th>
+                  <th className="px-5 py-3 font-semibold">Due date</th>
+                  <th className="px-5 py-3 font-semibold">Status</th>
+                  <th className="px-5 py-3 text-right font-semibold">Complete</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tasks.slice(0, 3).map((task) => {
+                  const taskId = getTaskId(task);
+                  const completed = task.status === "done";
+                  const overdue = isOverdue(task);
+
+                  return (
+                    <tr
+                      key={taskId}
+                      className={`border-t ${isDark ? "border-slate-700" : "border-slate-100"}`}
+                    >
+                      <td className="px-5 py-4">
+                        <p className={`text-xs font-semibold ${headingStyle}`}>
+                          {task.title || "Untitled task"}
+                        </p>
+                        <p className={`mt-1 text-[10px] ${descriptionStyle}`}>
+                          {task.priority || "No priority"} priority
+                        </p>
+                      </td>
+                      <td className={`px-5 py-4 text-xs ${descriptionStyle}`}>
+                        {getProjectName(task.project || task.projectId)}
+                      </td>
+                      <td className={`px-5 py-4 text-xs ${overdue ? "text-rose-500" : descriptionStyle}`}>
+                        {formatDueDate(task.dueDate)}
+                        {overdue && <span className="ml-1 font-semibold">(Overdue)</span>}
+                      </td>
+                      <td className="px-5 py-4">
+                        <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${
+                          completed
+                            ? isDark ? "bg-emerald-500/10 text-emerald-400" : "bg-emerald-50 text-emerald-700"
+                            : isDark ? "bg-violet-500/10 text-violet-300" : "bg-violet-50 text-violet-700"
+                        }`}>
+                          {statusLabels[task.status] || task.status || "Unknown"}
+                        </span>
+                      </td>
+                      <td className="px-5 py-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => handleTaskToggle(taskId)}
+                          disabled={updatingTask === taskId}
+                          aria-label={completed ? "Mark task as not completed" : "Mark task as completed"}
+                          className={`inline-flex h-7 w-7 items-center justify-center rounded-full border transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                            completed
+                              ? "border-emerald-500 bg-emerald-500 text-white"
+                              : isDark ? "border-slate-600 text-slate-400 hover:border-violet-400" : "border-slate-300 text-slate-400 hover:border-violet-500 hover:text-violet-600"
+                          }`}
+                        >
+                          {updatingTask === taskId ? "…" : <Check size={14} />}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         ) : (
-          <TaskTable
-            tasks={tasks.slice(0, 3)}
-            onTaskToggle={handleTaskToggle}
-          />
+          <p className="p-6 text-center text-sm text-slate-400">
+            No assigned tasks yet.
+          </p>
         )}
       </section>
 
@@ -769,7 +844,11 @@ export const MemberDashboard = () => {
                   </p>
 
                   <p className={`mt-2 text-[10px] ${descriptionStyle}`}>
-                    {item.project?.name || item.task?.title || ""}
+                    {getProjectName(item.project) !== "No project"
+                      ? getProjectName(item.project)
+                      : typeof item.task === "object"
+                        ? item.task?.title || ""
+                        : ""}
                   </p>
                 </div>
 

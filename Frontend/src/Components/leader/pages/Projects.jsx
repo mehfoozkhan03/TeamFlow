@@ -1,355 +1,492 @@
 
-import React from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate, useOutletContext  } from "react-router-dom";
 
-// Task Data
-const tasks = [
-  {
-    name: "Finalize dashboard wireframes",
-    project: "Website Redesign",
-    initials: "MS",
-    member: "Maya",
-    priority: "High",
-    due: "Today",
-    status: "In Review",
-  },
-  {
-    name: "Set up analytics events",
-    project: "Website Redesign",
-    initials: "AK",
-    member: "Arnav",
-    priority: "Medium",
-    due: "Jun 26",
-    status: "In Progress",
-  },
-  {
-    name: "Write launch email copy",
-    project: "Product Launch",
-    initials: "NW",
-    member: "Noah",
-    priority: "High",
-    due: "Jun 27",
-    status: "To Do",
-  },
-  {
-    name: "QA mobile navigation",
-    project: "Mobile App",
-    initials: "LP",
-    member: "Lena",
-    priority: "Low",
-    due: "Jun 29",
-    status: "Completed",
-  },
-  {
-    name: "Update component library",
-    project: "Mobile App",
-    initials: "MS",
-    member: "Maya",
-    priority: "Medium",
-    due: "Jun 20",
-    status: "Overdue",
-  },
-];
+import {
+  FolderKanban,
+  Search,
+  CalendarDays,
+  ArrowUpRight,
+  RefreshCw,
+  LoaderCircle,
+  AlertCircle,
+  ListTodo,
+  CheckCircle2,
+  Clock3,
+} from "lucide-react";
 
-// Members Data
-const members = [
-  { initials: "MS", color: "bg-purple-100 text-purple-700" },
-  { initials: "AK", color: "bg-blue-100 text-blue-700" },
-  { initials: "NW", color: "bg-orange-100 text-orange-700" },
-  { initials: "LP", color: "bg-green-100 text-green-700" },
-];
+import StatCard from "../Components/StatCard.jsx";
 
-// Styles
-const priorityStyles = {
-  High: "bg-red-50 text-red-600",
-  Medium: "bg-amber-50 text-amber-600",
-  Low: "bg-blue-50 text-blue-600",
+import { getLeaderProjects } from "../../../Services/LeaderServices";
+
+// ================= HELPERS =================
+
+const getProjectsFromResponse = (response) => {
+  const result = response?.data ?? response;
+
+  if (Array.isArray(result)) return result;
+  if (Array.isArray(result?.projects)) return result.projects;
+  if (Array.isArray(result?.data?.projects)) return result.data.projects;
+
+  return [];
 };
 
-const statusStyles = {
-  "In Review": "bg-blue-50 text-blue-600",
-  "In Progress": "bg-purple-50 text-purple-600",
-  "To Do": "bg-gray-100 text-gray-600",
-  Completed: "bg-green-50 text-green-600",
-  Overdue: "bg-red-50 text-red-600",
+const formatDate = (date) => {
+  if (!date) return "No deadline";
+
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return "Invalid date";
+  }
+
+  return parsedDate.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 };
 
-// Main Project Details Component
+const getProjectStatus = (project) => {
+  return project.status || "Not Started";
+};
+
+const getStatusColor = (status) => {
+  const normalized = status?.toLowerCase();
+
+  if (normalized === "completed") {
+    return "bg-green-50 text-green-600";
+  }
+
+  if (normalized === "in progress") {
+    return "bg-blue-50 text-blue-600";
+  }
+
+  if (normalized === "on hold") {
+    return "bg-amber-50 text-amber-600";
+  }
+
+  return "bg-gray-100 text-gray-600";
+};
+
+const getProjectProgress = (project) => {
+  const value = Number(project.progress);
+
+  if (Number.isFinite(value)) {
+    return Math.min(100, Math.max(0, value));
+  }
+
+  return 0;
+};
+
+// ================= PROJECT LIST =================
+
 const Projects = () => {
+  const navigate = useNavigate();
+  const { orgId, teamId } = useOutletContext();
+
+  const [projects, setProjects] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All");
+
+  // ================= FETCH PROJECTS =================
+
+  const fetchProjects = useCallback(async () => {
+  if (!orgId) {
+    setError("Organization ID is missing from workspace context.");
+    setLoading(false);
+    return;
+  }
+
+  try {
+    setLoading(true);
+    setError("");
+
+    const response = await getLeaderProjects(orgId);
+
+    const projectList = getProjectsFromResponse(response);
+
+    setProjects(projectList);
+  } catch (err) {
+    console.error("Get Leader Projects Error:", err);
+
+    setError(
+      err.response?.data?.message ||
+        "Unable to load projects. Please try again."
+    );
+  } finally {
+    setLoading(false);
+  }
+}, [orgId]);
+
+  useEffect(() => {
+    fetchProjects();
+  }, [fetchProjects]);
+
+  // ================= PROJECT NAVIGATION =================
+
+  const handleProjectClick = (projectId) => {
+    if (!projectId) return;
+
+    navigate(
+      `/leader/projects/${projectId}`
+    );
+  };
+
+  // ================= SEARCH AND FILTER =================
+
+  const filteredProjects = useMemo(() => {
+    return projects.filter((project) => {
+      const name = project.name || "";
+      const description = project.description || "";
+      const status = getProjectStatus(project);
+
+      const matchesSearch =
+        name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        description.toLowerCase().includes(searchTerm.toLowerCase());
+
+      const matchesStatus =
+        statusFilter === "All" ||
+        status.toLowerCase() === statusFilter.toLowerCase();
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [projects, searchTerm, statusFilter]);
+
+  // ================= STATISTICS =================
+
+  const statistics = useMemo(() => {
+    return {
+      total: projects.length,
+
+      completed: projects.filter(
+        (project) =>
+          getProjectStatus(project).toLowerCase() === "completed"
+      ).length,
+
+      inProgress: projects.filter(
+        (project) =>
+          getProjectStatus(project).toLowerCase() === "in progress"
+      ).length,
+
+      notStarted: projects.filter(
+        (project) =>
+          ["not started", "todo", "to do"].includes(
+            getProjectStatus(project).toLowerCase()
+          )
+      ).length,
+    };
+  }, [projects]);
+
+  // ================= LOADING =================
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <div className="text-center">
+          <LoaderCircle
+            size={35}
+            className="mx-auto animate-spin text-violet-600"
+          />
+
+          <p className="mt-3 text-sm text-gray-500">
+            Loading projects...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // ================= ERROR =================
+
+  if (error) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <div className="max-w-sm text-center">
+          <AlertCircle
+            size={35}
+            className="mx-auto text-red-500"
+          />
+
+          <p className="mt-3 text-sm text-gray-600">
+            {error}
+          </p>
+
+          <button
+            onClick={fetchProjects}
+            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-violet-700"
+          >
+            <RefreshCw size={15} />
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ================= UI =================
+
   return (
-    <div className="min-h-full bg-[#f8f9fc] text-gray-800">
+    <div className="min-h-full bg-[#f8f9fc] p-5 text-gray-800 md:p-7">
 
-      {/* Project Content */}
-      <main className="p-5 md:p-7 overflow-x-hidden">
+      {/* HEADER */}
 
-        {/* Breadcrumb */}
-        <div className="flex flex-wrap items-center gap-2 text-sm text-gray-400 mb-7">
-          <span>Workspace</span>
-          <span>/</span>
-          <span>Nova Studio</span>
-          <span>/</span>
-          <span className="font-semibold text-gray-700">
-            Website Redesign
-          </span>
+      <div className="mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-center">
+
+        <div>
+          <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-violet-600">
+            Workspace
+          </p>
+
+          <h1 className="text-2xl font-bold text-gray-900">
+            Projects
+          </h1>
+
+          <p className="mt-1 text-sm text-gray-500">
+            Manage and track your organization projects.
+          </p>
         </div>
 
-        {/* Project Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 mb-7">
+        <button
+          onClick={fetchProjects}
+          className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium hover:bg-gray-50"
+        >
+          <RefreshCw size={15} />
+          Refresh
+        </button>
 
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center text-xl font-bold">
-              W
-            </div>
+      </div>
 
-            <div>
-              <p className="text-[10px] font-bold tracking-widest text-purple-600 mb-1">
-                PROJECT
-              </p>
+      {/* STATISTICS */}
 
-              <h1 className="text-2xl font-semibold text-gray-900">
-                Website Redesign
-              </h1>
+      <div className="mb-7 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
 
-              <p className="text-sm text-gray-500 mt-1">
-                Refresh the TeamFlow marketing website and improve conversion.
-              </p>
-            </div>
-          </div>
+        <StatCard
+          icon={<FolderKanban size={22} />}
+          value={statistics.total}
+          title="Total Projects"
+          subtitle="All organization projects"
+          color="bg-purple-100 text-purple-600"
+        />
 
-          <div className="flex gap-3">
-            <button className="px-5 py-2.5 border border-gray-200 bg-white rounded-lg text-sm font-medium hover:bg-gray-50">
-              Edit Project
-            </button>
+        <StatCard
+          icon={<CheckCircle2 size={22} />}
+          value={statistics.completed}
+          title="Completed"
+          subtitle="Successfully completed"
+          color="bg-green-100 text-green-600"
+        />
 
-            <button className="px-5 py-2.5 bg-violet-600 text-white rounded-lg text-sm font-medium hover:bg-violet-700 shadow-sm">
-              + Add Task
-            </button>
-          </div>
+        <StatCard
+          icon={<Clock3 size={22} />}
+          value={statistics.inProgress}
+          title="In Progress"
+          subtitle="Currently active"
+          color="bg-blue-100 text-blue-600"
+        />
+
+        <StatCard
+          icon={<ListTodo size={22} />}
+          value={statistics.notStarted}
+          title="Not Started"
+          subtitle="Waiting to begin"
+          color="bg-amber-100 text-amber-600"
+        />
+
+      </div>
+
+      {/* SEARCH AND FILTER */}
+
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+
+        <div className="relative w-full sm:max-w-sm">
+          <Search
+            size={18}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+          />
+
+          <input
+            type="text"
+            placeholder="Search projects..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full rounded-lg border border-gray-200 bg-white py-3 pl-10 pr-4 text-sm outline-none transition focus:border-violet-400"
+          />
         </div>
 
-        {/* Project Information */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 bg-white border border-gray-200 rounded-xl mb-5 overflow-hidden">
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm outline-none focus:border-violet-400"
+        >
+          <option value="All">All Status</option>
+          <option value="Not Started">Not Started</option>
+          <option value="In Progress">In Progress</option>
+          <option value="Completed">Completed</option>
+          <option value="On Hold">On Hold</option>
+        </select>
 
-          <InfoItem label="STATUS">
-            <span className="flex items-center gap-2 font-semibold">
-              <span className="w-2 h-2 rounded-full bg-purple-500" />
-              In Progress
-            </span>
-          </InfoItem>
+      </div>
 
-          <InfoItem label="PROGRESS">
-            <span className="font-semibold">63%</span>
-          </InfoItem>
+      {/* PROJECT COUNT */}
 
-          <InfoItem label="DEADLINE">
-            <span className="font-semibold">July 8, 2025</span>
-          </InfoItem>
+      <div className="mb-4 flex items-center justify-between">
+        <h2 className="text-sm font-semibold text-gray-800">
+          All Projects ({filteredProjects.length})
+        </h2>
+      </div>
 
-          <InfoItem label="PROJECT LEAD">
-            <div className="flex items-center gap-2">
-              <Avatar initials="MS" />
-              <span className="font-semibold">Maya Singh</span>
-            </div>
-          </InfoItem>
+      {/* PROJECT CARDS */}
 
-        </div>
+      {filteredProjects.length > 0 ? (
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
 
-        {/* Main Content */}
-        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_260px] gap-5">
+          {filteredProjects.map((project) => {
+            const status = getProjectStatus(project);
+            const progress = getProjectProgress(project);
 
-          {/* Project Tasks */}
-          <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+            return (
+              <div
+                key={project._id}
+                onClick={() => handleProjectClick(project._id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    handleProjectClick(project._id);
+                  }
+                }}
+                role="button"
+                tabIndex={0}
+                className="group cursor-pointer rounded-2xl border border-gray-200 bg-white p-5 transition duration-200 hover:-translate-y-1 hover:border-violet-200 hover:shadow-lg"
+              >
 
-            <div className="flex items-center justify-between px-5 py-5 border-b border-gray-100">
-              <h2 className="font-semibold text-gray-900">
-                Project tasks
-              </h2>
+                {/* CARD HEADER */}
 
-              <button className="px-4 py-2 border border-gray-200 rounded-lg text-sm hover:bg-gray-50">
-                + Add Task
-              </button>
-            </div>
+                <div className="mb-5 flex items-start justify-between">
 
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[750px] text-left">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-purple-100 text-purple-600">
+                    <FolderKanban size={21} />
+                  </div>
 
-                <thead className="bg-gray-50/70">
-                  <tr className="text-[11px] text-gray-400">
-                    {[
-                      "Task Name",
-                      "Project",
-                      "Assigned Member",
-                      "Priority",
-                      "Due Date",
-                      "Status",
-                      "",
-                    ].map((heading, index) => (
-                      <th
-                        key={index}
-                        className="px-3 py-4 font-medium whitespace-nowrap"
-                      >
-                        {heading}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
+                  <ArrowUpRight
+                    size={19}
+                    className="text-gray-400 transition group-hover:-translate-y-1 group-hover:translate-x-1 group-hover:text-violet-600"
+                  />
 
-                <tbody>
-                  {tasks.map((task, index) => (
-                    <tr
-                      key={index}
-                      className="border-t border-gray-100 hover:bg-gray-50/70 transition"
-                    >
-                      <td className="px-3 py-5 text-xs font-semibold whitespace-nowrap">
-                        {task.name}
-                      </td>
+                </div>
 
-                      <td className="px-3 py-5 text-xs text-gray-500 whitespace-nowrap">
-                        {task.project}
-                      </td>
+                {/* PROJECT INFORMATION */}
 
-                      <td className="px-3 py-5">
-                        <div className="flex items-center gap-2">
-                          <Avatar initials={task.initials} />
-                          <span className="text-xs text-gray-600">
-                            {task.member}
-                          </span>
-                        </div>
-                      </td>
+                <div className="mb-4">
 
-                      <td className="px-3 py-5">
-                        <span className={`px-2 py-1 rounded-md text-[10px] font-semibold ${priorityStyles[task.priority]}`}>
-                          {task.priority}
-                        </span>
-                      </td>
+                  <h3 className="truncate text-base font-semibold text-gray-900 group-hover:text-violet-700">
+                    {project.name || "Untitled Project"}
+                  </h3>
 
-                      <td className={`px-3 py-5 text-xs whitespace-nowrap ${
-                        task.status === "Overdue"
-                          ? "text-red-500"
-                          : "text-gray-500"
-                      }`}>
-                        {task.due}
-                      </td>
+                  <p className="mt-2 line-clamp-2 min-h-10 text-xs leading-5 text-gray-500">
+                    {project.description ||
+                      "No project description available."}
+                  </p>
 
-                      <td className="px-3 py-5">
-                        <span className={`px-2 py-1 rounded-md text-[10px] font-medium whitespace-nowrap ${statusStyles[task.status]}`}>
-                          {task.status}
-                        </span>
-                      </td>
+                </div>
 
-                      <td className="px-3 py-5 text-gray-400 text-lg">
-                        ⋯
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
+                {/* STATUS */}
 
-              </table>
-            </div>
-          </div>
+                <div className="mb-5">
+                  <span
+                    className={`rounded-md px-3 py-1.5 text-[10px] font-semibold ${getStatusColor(status)}`}
+                  >
+                    {status}
+                  </span>
+                </div>
 
-          {/* Right Section */}
-          <div className="flex flex-col gap-5">
+                {/* PROGRESS */}
 
-            {/* Project Progress */}
-            <div className="bg-white border border-gray-200 rounded-xl p-5">
+                <div className="mb-5">
 
-              <h2 className="font-semibold text-sm mb-6">
-                Project progress
-              </h2>
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-xs text-gray-500">
+                      Progress
+                    </span>
 
-              <div className="flex justify-center mb-5">
-                <div
-                  className="w-28 h-28 rounded-full flex items-center justify-center"
-                  style={{
-                    background:
-                      "conic-gradient(#7028e8 0% 63%, #ede9f5 63% 100%)",
-                  }}
-                >
-                  <div className="w-20 h-20 bg-white rounded-full flex flex-col items-center justify-center">
-                    <span className="text-xl font-bold">63%</span>
-                    <span className="text-[9px] text-gray-400">
-                      completed
+                    <span className="text-xs font-semibold text-gray-700">
+                      {progress}%
                     </span>
                   </div>
-                </div>
-              </div>
 
-              <div className="space-y-3 text-xs">
-                <ProgressLegend color="bg-violet-600" label="Completed" count="15" />
-                <ProgressLegend color="bg-blue-400" label="In progress" count="6" />
-                <ProgressLegend color="bg-gray-300" label="To do" count="3" />
-              </div>
-            </div>
-
-            {/* Project Members */}
-            <div className="bg-white border border-gray-200 rounded-xl p-5">
-
-              <h2 className="font-semibold text-sm mb-5">
-                Project members
-              </h2>
-
-              <div className="flex items-center">
-                {members.map((member, index) => (
-                  <div
-                    key={index}
-                    className={`w-9 h-9 rounded-full border-2 border-white flex items-center justify-center text-[10px] font-bold -ml-1 first:ml-0 ${member.color}`}
-                  >
-                    {member.initials}
+                  <div className="h-2 overflow-hidden rounded-full bg-gray-100">
+                    <div
+                      className="h-full rounded-full bg-violet-600 transition-all"
+                      style={{ width: `${progress}%` }}
+                    />
                   </div>
-                ))}
+
+                </div>
+
+                {/* CARD FOOTER */}
+
+                <div className="flex items-center justify-between border-t border-gray-100 pt-4">
+
+                  <div className="flex items-center gap-2 text-xs text-gray-500">
+                    <CalendarDays size={15} />
+
+                    <span>
+                      {formatDate(project.dueDate)}
+                    </span>
+                  </div>
+
+                  <span className="text-xs font-medium text-violet-600">
+                    View Details
+                  </span>
+
+                </div>
+
               </div>
+            );
+          })}
 
-              <p className="text-[11px] text-gray-400 mt-3">
-                4 members assigned to this project.
-              </p>
-            </div>
-
-          </div>
         </div>
+      ) : (
+        /* EMPTY STATE */
 
-      </main>
+        <div className="rounded-xl border border-dashed border-gray-300 bg-white px-5 py-16 text-center">
+
+          <FolderKanban
+            size={40}
+            className="mx-auto text-gray-300"
+          />
+
+          <h3 className="mt-4 font-semibold text-gray-800">
+            {projects.length === 0
+              ? "No projects found"
+              : "No matching projects"}
+          </h3>
+
+          <p className="mt-2 text-sm text-gray-500">
+            {projects.length === 0
+              ? "Projects created in your organization will appear here."
+              : "Try changing your search or status filter."}
+          </p>
+
+          {(searchTerm || statusFilter !== "All") && (
+            <button
+              onClick={() => {
+                setSearchTerm("");
+                setStatusFilter("All");
+              }}
+              className="mt-4 text-sm font-medium text-violet-600 hover:text-violet-700"
+            >
+              Clear filters
+            </button>
+          )}
+
+        </div>
+      )}
+
     </div>
   );
 };
-
-// Reusable Information Item
-function InfoItem({ label, children }) {
-  return (
-    <div className="px-5 py-5 border-b sm:border-r border-gray-100 last:border-r-0">
-      <p className="text-[9px] text-gray-400 font-medium mb-3">
-        {label}
-      </p>
-
-      <div className="text-xs text-gray-800">
-        {children}
-      </div>
-    </div>
-  );
-}
-
-// Reusable Avatar
-function Avatar({ initials }) {
-  return (
-    <div className="w-7 h-7 rounded-full bg-purple-100 text-purple-700 flex items-center justify-center text-[10px] font-bold shrink-0">
-      {initials}
-    </div>
-  );
-}
-
-// Reusable Progress Legend
-function ProgressLegend({ color, label, count }) {
-  return (
-    <div className="flex items-center justify-between">
-      <div className="flex items-center gap-2 text-gray-500">
-        <span className={`w-2 h-2 rounded-full ${color}`} />
-        {label}
-      </div>
-
-      <span className="font-semibold text-gray-700">
-        {count}
-      </span>
-    </div>
-  );
-}
 
 export default Projects;

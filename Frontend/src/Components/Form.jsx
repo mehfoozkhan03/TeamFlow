@@ -2,9 +2,9 @@
 import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
+
 import { signupUser, loginUser } from "../Store/User/User";
 import { validateForm } from "../utils/validation";
-// import { setAuth, getToken } from "../Services/authUtils";
 
 export const Form = ({ props = [], button }) => {
   const location = useLocation();
@@ -46,58 +46,112 @@ export const Form = ({ props = [], button }) => {
     setErrors((prev) => ({
       ...prev,
       [name]: "",
+      submit: "",
     }));
   };
 
-  // Validate and submit the form.
-  
+
 const handleSubmit = async (e) => {
   e.preventDefault();
 
   const validationErrors = validateForm(form, isSignup);
-
   setErrors(validationErrors);
 
-  if (Object.keys(validationErrors).length > 0) {
-    return;
-  }
+  if (Object.keys(validationErrors).length > 0) return;
 
   try {
-    // SIGNUP
+    // ================= SIGNUP =================
     if (isSignup) {
       await dispatch(signupUser(form)).unwrap();
       return;
     }
 
-    // LOGIN
+    // ================= LOGIN =================
     const result = await dispatch(loginUser(form)).unwrap();
-
-    console.log("Login response:", result);
 
     const payload = result?.data ?? result;
 
+    console.log("Login response:", payload);
+
     if (!payload?.success || !payload?.user) {
+      throw new Error(payload?.msg || "Login failed.");
+    }
+
+    const teams = payload.teams || [];
+
+    console.log("Logged-in user:", payload.user);
+    console.log("User role:", payload.user.role);
+    console.log("User teams:", teams);
+
+    if (teams.length === 0) {
+      navigate("/", { replace: true });
+      return;
+    }
+
+    // Select first team
+    const selectedTeam = teams[0];
+
+    const teamId =
+      selectedTeam.teamId?._id ||
+      selectedTeam.teamId ||
+      selectedTeam._id;
+
+    const organizationId =
+      typeof selectedTeam.organizationId === "object"
+        ? selectedTeam.organizationId?._id
+        : selectedTeam.organizationId;
+
+    const role = selectedTeam.role;
+
+    console.log("Selected team:", selectedTeam);
+    console.log("Team ID:", teamId);
+    console.log("Organization ID:", organizationId);
+    console.log("Team role:", role);
+
+    if (!teamId || !organizationId || !role) {
       throw new Error(
-        payload?.msg || "Login failed."
+        "Team or organization information is incomplete."
       );
     }
 
-    const loggedInUser = payload.user;
+    // ================= ROLE-BASED NAVIGATION =================
 
-console.log("Logged-in user:", loggedInUser);
-console.log("User role:", loggedInUser.role);
+    const navigationState = {
+      organizationId,
+      teamId,
+      team: selectedTeam,
+      role,
+    };
 
-    // Redux loginUser should update authentication state.
-    // JWT is stored in the HTTP-only cookie by the backend.
-
-    if (loggedInUser.role === "leader") {
-  navigate("/leader/overview", { replace: true });
-} else {
-  navigate("/member/overview", { replace: true });
-}
+    if (role === "leader") {
+      navigate("/leader/overview", {
+        replace: true,
+        state: navigationState,
+      });
+    } else if (role === "member") {
+      navigate("/member/overview", {
+        replace: true,
+        state: navigationState,
+      });
+    } else {
+      throw new Error(`Unsupported team role: ${role}`);
+    }
 
   } catch (error) {
     console.error("Authentication failed:", error);
+
+    const errorMessage =
+      (typeof error === "string" && error) ||
+      error?.message ||
+      error?.msg ||
+      error?.response?.data?.msg ||
+      error?.response?.data?.message ||
+      "Something went wrong.";
+
+    setErrors((prev) => ({
+      ...prev,
+      submit: errorMessage,
+    }));
   }
 };
 
@@ -107,6 +161,7 @@ console.log("User role:", loggedInUser.role);
 
   return (
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#101426] px-4 py-12 sm:px-6">
+
       {/* Background decoration */}
       <div className="pointer-events-none absolute -left-32 top-0 h-96 w-96 rounded-full bg-indigo-600/20 blur-[120px]" />
 
@@ -114,10 +169,15 @@ console.log("User role:", loggedInUser.role);
 
       {/* Authentication card */}
       <section className="relative w-full max-w-115 rounded-[28px] border border-white/10 bg-white p-7 shadow-2xl shadow-black/30 sm:p-10">
+
         {/* Logo */}
         <Link to="/" className="mb-9 flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-200/60">
-            <img src="/favicon.svg"alt="Logo"className="w-10 h-10 object-contain"/>
+            <img
+              src="/favicon.svg"
+              alt="Logo"
+              className="h-10 w-10 object-contain"
+            />
           </div>
 
           <div>
@@ -151,8 +211,10 @@ console.log("User role:", loggedInUser.role);
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+
           {props.map((field) => (
             <div key={field.id}>
+
               <label
                 htmlFor={field.name}
                 className="mb-2 block text-sm font-semibold capitalize text-slate-700"
@@ -189,8 +251,10 @@ console.log("User role:", loggedInUser.role);
                     </option>
                   ))}
                 </select>
+
               ) : (
                 <div className="relative">
+
                   <input
                     id={field.name}
                     name={field.name}
@@ -250,6 +314,7 @@ console.log("User role:", loggedInUser.role);
                       {showPassword ? "Hide" : "Show"}
                     </button>
                   )}
+
                 </div>
               )}
 
@@ -263,8 +328,19 @@ console.log("User role:", loggedInUser.role);
                   {errors[field.name]}
                 </p>
               )}
+
             </div>
           ))}
+
+          {/* Submission error */}
+          {errors.submit && (
+            <p
+              className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-600"
+              role="alert"
+            >
+              {errors.submit}
+            </p>
+          )}
 
           {/* Redux status message */}
           {message && (
@@ -305,14 +381,17 @@ console.log("User role:", loggedInUser.role);
               </svg>
             )}
           </button>
+
         </form>
 
         {/* Footer divider */}
         <div className="mt-7 flex items-center gap-4">
           <div className="h-px flex-1 bg-slate-200" />
+
           <span className="text-xs font-medium text-slate-400">
             TEAMFLOW
           </span>
+
           <div className="h-px flex-1 bg-slate-200" />
         </div>
 
@@ -321,6 +400,7 @@ console.log("User role:", loggedInUser.role);
           {isSignup
             ? "Already have an account?"
             : "New to TeamFlow?"}{" "}
+
           <Link
             to={isSignup ? "/login" : "/signup"}
             className="font-bold text-indigo-600 transition hover:text-indigo-800 hover:underline"
@@ -328,12 +408,14 @@ console.log("User role:", loggedInUser.role);
             {isSignup ? "Sign in" : "Create an account"}
           </Link>
         </p>
+
       </section>
 
       {/* Footer */}
       <p className="absolute bottom-3 text-center text-xs text-slate-500">
         © {new Date().getFullYear()} TeamFlow. Built for better teamwork.
       </p>
+
     </main>
   );
 };

@@ -1,80 +1,177 @@
 
-import React, { useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
+import { useOutletContext  } from "react-router-dom";
 
+import {
+  getLeaderTasks,
+  getLeaderProjects,
+  getLeaderMembers,
+  updateLeaderTask,
+  deleteLeaderTask,
+} from "../../../Services/LeaderServices";
 
-// Initial Tasks
-const initialTasks = [
-  {
-    id: 1,
-    title: "Write launch email copy",
-    project: "Product Launch",
-    priority: "High",
-    status: "To Do",
-    dueDate: "Jun 27",
-    member: "NW",
-    color: "bg-orange-100 text-orange-700",
-  },
-  {
-    id: 2,
-    title: "Update component library",
-    project: "Mobile App",
-    priority: "Medium",
-    status: "To Do",
-    dueDate: "Jun 20",
-    member: "MS",
-    color: "bg-purple-100 text-purple-700",
-    overdue: true,
-  },
-  {
-    id: 3,
-    title: "Set up analytics events",
-    project: "Website Redesign",
-    priority: "Medium",
-    status: "In Progress",
-    dueDate: "Jun 26",
-    member: "AK",
-    color: "bg-blue-100 text-blue-700",
-  },
-  {
-    id: 4,
-    title: "Finalize dashboard wireframes",
-    project: "Website Redesign",
-    priority: "High",
-    status: "In Review",
-    dueDate: "Today",
-    member: "MS",
-    color: "bg-purple-100 text-purple-700",
-  },
-  {
-    id: 5,
-    title: "QA mobile navigation",
-    project: "Mobile App",
-    priority: "Low",
-    status: "Completed",
-    dueDate: "Jun 29",
-    member: "LP",
-    color: "bg-green-100 text-green-700",
-  },
-];
+import CreateTaskModal from "../../Modals/CreateTaskModal";
+
+// ================= CONSTANTS =================
 
 const columns = [
-  { name: "To Do", color: "bg-gray-400" },
-  { name: "In Progress", color: "bg-violet-500" },
-  { name: "In Review", color: "bg-blue-500" },
-  { name: "Completed", color: "bg-green-500" },
+  { value: "todo", label: "To Do", color: "bg-gray-400" },
+  { value: "in_progress", label: "In Progress", color: "bg-violet-500" },
+  { value: "in_review", label: "In Review", color: "bg-blue-500" },
+  { value: "blocked", label: "Blocked", color: "bg-red-500" },
+  { value: "done", label: "Completed", color: "bg-green-500" },
 ];
 
 const priorityStyles = {
-  High: "text-red-500",
-  Medium: "text-amber-600",
-  Low: "text-blue-500",
+  urgent: "text-red-700 bg-red-50",
+  high: "text-red-500 bg-red-50",
+  medium: "text-amber-600 bg-amber-50",
+  low: "text-blue-500 bg-blue-50",
 };
 
-// Main Component
+const normalizeStatus = (status = "") => {
+  const value = status.toLowerCase().trim();
+
+  const statusMap = {
+    "to do": "todo",
+    todo: "todo",
+    "in progress": "in_progress",
+    in_progress: "in_progress",
+    "in review": "in_review",
+    in_review: "in_review",
+    blocked: "blocked",
+    completed: "done",
+    complete: "done",
+    done: "done",
+  };
+
+  return statusMap[value] || value;
+};
+
+const normalizePriority = (priority = "") => {
+  return priority.toLowerCase().trim();
+};
+
+// ================= HELPERS =================
+
+const getArrayFromResponse = (response, key) => {
+  const result = response?.data ?? response;
+
+  if (Array.isArray(result)) return result;
+  if (Array.isArray(result?.[key])) return result[key];
+  if (Array.isArray(result?.data?.[key])) return result.data[key];
+
+  return [];
+};
+
+const getId = (value) => {
+  if (!value) return "";
+  if (typeof value === "string") return value;
+
+  return value._id || value.id || "";
+};
+
+const getInitials = (name = "") =>
+  name
+    .split(" ")
+    .filter(Boolean)
+    .map((word) => word[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+const formatStatus = (status) => {
+  const normalized = normalizeStatus(status);
+
+  return (
+    columns.find((column) => column.value === normalized)?.label ||
+    status ||
+    "Unknown"
+  );
+};
+
+const formatDate = (date) => {
+  if (!date) return "Not set";
+
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return "Invalid date";
+  }
+
+  return parsedDate.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+};
+
+const isOverdue = (date, status) => {
+  if (!date || normalizeStatus(status) === "done") {
+    return false;
+  }
+
+  const dueDate = new Date(date);
+
+  if (Number.isNaN(dueDate.getTime())) return false;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  dueDate.setHours(0, 0, 0, 0);
+
+  return dueDate < today;
+};
+
+const getProjectId = (task) => {
+  return getId(task.project || task.projectId);
+};
+
+const getAssignees = (task) => {
+  const assigned = task.assignees || task.assignedTo || [];
+
+  if (!Array.isArray(assigned)) {
+    return assigned ? [assigned] : [];
+  }
+
+  return assigned.map((item) => {
+    const user = item.user || item;
+
+    return {
+      ...user,
+      _id: getId(user),
+      name:
+        user.name ||
+        user.fullName ||
+        user.username ||
+        user.email ||
+        "Unknown Member",
+    };
+  });
+};
+
+// ================= TASKS PAGE =================
+
 const Tasks = () => {
-  const [tasks, setTasks] = useState(initialTasks);
+  const {orgId,teamId,organization,team,organizationName,teamName,leaderUser,} = useOutletContext();
+
+  const [tasks, setTasks] = useState([]);
+  const [projects, setProjects] = useState([]);
+  const [members, setMembers] = useState([]);
+
   const [view, setView] = useState("Kanban");
+
+  const [loading, setLoading] = useState(true);
+  const [projectsLoading, setProjectsLoading] = useState(true);
+
+  const [updatingTask, setUpdatingTask] = useState(null);
+
+  const [error, setError] = useState("");
   const [showModal, setShowModal] = useState(false);
 
   const [filters, setFilters] = useState({
@@ -82,174 +179,518 @@ const Tasks = () => {
     member: "All",
     priority: "All",
     status: "All",
-    deadline: "All",
   });
 
-  const [newTask, setNewTask] = useState({
-    title: "",
-    project: "Website Redesign",
-    priority: "Medium",
-    status: "To Do",
-    dueDate: "",
-    member: "AK",
-  });
+  // ================= FETCH TASKS =================
 
-  // Filter Tasks
-  const filteredTasks = tasks.filter((task) => {
-    return (
-      (filters.project === "All" || task.project === filters.project) &&
-      (filters.member === "All" || task.member === filters.member) &&
-      (filters.priority === "All" || task.priority === filters.priority) &&
-      (filters.status === "All" || task.status === filters.status)
-    );
-  });
+  const fetchTasks = useCallback(async () => {
+    if (!orgId) {
+      setTasks([]);
+      setError("Organization ID is missing.");
+      setLoading(false);
+      return;
+    }
 
-  // Create New Task
-  const handleCreateTask = (e) => {
-    e.preventDefault();
+    try {
+      setLoading(true);
+      setError("");
 
-    if (!newTask.title.trim()) return;
+      const response = await getLeaderTasks(orgId);
 
-    setTasks((prev) => [
-      ...prev,
-      {
-        ...newTask,
-        id: Date.now(),
-        dueDate: newTask.dueDate || "Not set",
-        color: "bg-purple-100 text-purple-700",
-      },
-    ]);
+      const taskList = getArrayFromResponse(response, "tasks");
 
-    setNewTask({
-      title: "",
-      project: "Website Redesign",
-      priority: "Medium",
-      status: "To Do",
-      dueDate: "",
-      member: "AK",
+      setTasks(taskList);
+    } catch (err) {
+      console.error("Fetch Tasks Error:", err);
+
+      setError(
+        err.response?.data?.message ||
+          "Failed to load tasks."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [orgId]);
+
+  useEffect(() => {
+    fetchTasks();
+  }, [fetchTasks]);
+
+  // ================= FETCH PROJECTS =================
+
+  const fetchProjects = useCallback(async () => {
+    if (!orgId) {
+      setProjects([]);
+      setProjectsLoading(false);
+      return;
+    }
+
+    try {
+      setProjectsLoading(true);
+
+      const response = await getLeaderProjects(orgId);
+
+      const projectList = getArrayFromResponse(
+        response,
+        "projects"
+      );
+
+      setProjects(projectList);
+    } catch (err) {
+      console.error("Fetch Projects Error:", err);
+
+      setProjects([]);
+
+      setError(
+        err.response?.data?.message ||
+          "Failed to load projects."
+      );
+    } finally {
+      setProjectsLoading(false);
+    }
+  }, [orgId]);
+
+  useEffect(() => {
+    fetchProjects();
+  }, [fetchProjects]);
+
+  // ================= FETCH MEMBERS =================
+
+  const fetchMembers = useCallback(async () => {
+    if (!orgId) {
+      setMembers([]);
+      return;
+    }
+
+    try {
+      const response = await getLeaderMembers(orgId);
+
+      const memberList = getArrayFromResponse(
+        response,
+        "members"
+      );
+
+      const normalizedMembers = memberList.map((item) => {
+        const user = item.user || item;
+
+        return {
+          ...user,
+          _id: getId(user),
+          name:
+            user.name ||
+            user.fullName ||
+            user.username ||
+            user.email ||
+            "Unknown Member",
+        };
+      });
+
+      setMembers(
+        normalizedMembers.filter((member) => member._id)
+      );
+    } catch (err) {
+      console.error("Fetch Members Error:", err);
+      setMembers([]);
+    }
+  }, [orgId]);
+
+  useEffect(() => {
+    fetchMembers();
+  }, [fetchMembers]);
+
+  // ================= FILTER TASKS =================
+
+  const filteredTasks = useMemo(() => {
+    return tasks.filter((task) => {
+      const projectId = getProjectId(task);
+      const assignedMembers = getAssignees(task);
+
+      const matchesProject =
+        filters.project === "All" ||
+        projectId === filters.project;
+
+      const matchesMember =
+        filters.member === "All" ||
+        assignedMembers.some(
+          (member) => member._id === filters.member
+        );
+
+      const matchesPriority =
+        filters.priority === "All" ||
+        normalizePriority(task.priority) === filters.priority;
+
+      const matchesStatus =
+        filters.status === "All" ||
+        normalizeStatus(task.status) === filters.status;
+
+      return (
+        matchesProject &&
+        matchesMember &&
+        matchesPriority &&
+        matchesStatus
+      );
     });
+  }, [tasks, filters]);
 
-    setShowModal(false);
+  // ================= CREATE TASK MODAL =================
+
+  const openCreateModal = () => {
+    setError("");
+
+    if (projectsLoading) return;
+
+    if (projects.length === 0) {
+      setError(
+        "No projects are available. Create a project before creating a task."
+      );
+      return;
+    }
+
+    setShowModal(true);
   };
+
+  const handleTaskCreated = async () => {
+    await fetchTasks();
+  };
+
+  // ================= UPDATE TASK STATUS =================
+
+  const handleStatusChange = async (task) => {
+    const currentStatus = normalizeStatus(task.status);
+
+    const currentIndex = columns.findIndex(
+      (column) => column.value === currentStatus
+    );
+
+    if (currentIndex === -1) {
+      setError("This task has an unsupported status.");
+      return;
+    }
+
+    const nextStatus =
+      columns[(currentIndex + 1) % columns.length].value;
+
+    try {
+      setUpdatingTask(task._id);
+      setError("");
+
+      await updateLeaderTask(orgId, task._id, {
+        status: nextStatus,
+      });
+
+      await fetchTasks();
+    } catch (err) {
+      console.error("Update Task Error:", err);
+
+      setError(
+        err.response?.data?.message ||
+          "Failed to update task status."
+      );
+    } finally {
+      setUpdatingTask(null);
+    }
+  };
+
+  // ================= DELETE TASK =================
+
+  const handleDeleteTask = async (taskId) => {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this task?"
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setUpdatingTask(taskId);
+      setError("");
+
+      await deleteLeaderTask(orgId, taskId);
+
+      setTasks((previous) =>
+        previous.filter((task) => task._id !== taskId)
+      );
+    } catch (err) {
+      console.error("Delete Task Error:", err);
+
+      setError(
+        err.response?.data?.message ||
+          "Failed to delete task."
+      );
+    } finally {
+      setUpdatingTask(null);
+    }
+  };
+
+  // ================= RESET FILTERS =================
+
+  const resetFilters = () => {
+    setFilters({
+      project: "All",
+      member: "All",
+      priority: "All",
+      status: "All",
+    });
+  };
+
+  // ================= TASK CARD =================
+
+  const TaskCard = ({ task }) => {
+    const overdue = isOverdue(task.dueDate, task.status);
+    const assignees = getAssignees(task);
+    const priority = normalizePriority(task.priority);
+
+    return (
+      <div className="rounded-xl border border-gray-200 bg-white p-3 transition hover:shadow-md">
+
+        <div className="mb-3 flex items-center justify-between">
+
+          <span
+            className={`rounded-md px-2 py-1 text-[10px] font-semibold uppercase ${
+              priorityStyles[priority] ||
+              "bg-gray-50 text-gray-500"
+            }`}
+          >
+            {priority || "No priority"}
+          </span>
+
+          <div className="flex items-center gap-2">
+
+            <button
+              type="button"
+              onClick={() => handleStatusChange(task)}
+              disabled={updatingTask === task._id}
+              title="Move to next status"
+              className="text-gray-400 hover:text-violet-600 disabled:opacity-50"
+            >
+              ⋯
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleDeleteTask(task._id)}
+              disabled={updatingTask === task._id}
+              title="Delete task"
+              className="text-gray-400 hover:text-red-500 disabled:opacity-50"
+            >
+              ×
+            </button>
+
+          </div>
+        </div>
+
+        <h3 className="mb-2 text-xs font-semibold text-gray-800">
+          {task.title}
+        </h3>
+
+        <p className="text-[10px] text-gray-400">
+          {task.project?.name || "No project"}
+        </p>
+
+        <div className="mt-5 flex items-center justify-between">
+
+          <span
+            className={`text-[10px] ${
+              overdue ? "text-red-500" : "text-gray-500"
+            }`}
+          >
+            {formatDate(task.dueDate)}
+            {overdue && " · Overdue"}
+          </span>
+
+          <div className="flex -space-x-2">
+
+            {assignees.map((member, index) => (
+              <div
+                key={member._id || index}
+                title={member.name}
+                className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-purple-100 text-[9px] font-bold text-purple-700"
+              >
+                {getInitials(member.name)}
+              </div>
+            ))}
+
+            {assignees.length === 0 && (
+              <span className="text-[10px] text-gray-400">
+                Unassigned
+              </span>
+            )}
+
+          </div>
+        </div>
+
+      </div>
+    );
+  };
+
+  // ================= LOADING STATE =================
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f8f9fc]">
+        <div className="text-sm text-gray-500">
+          Loading tasks...
+        </div>
+      </div>
+    );
+  }
+
+  // ================= MAIN UI =================
 
   return (
     <div className="flex min-h-screen bg-[#f8f9fc]">
 
-      {/* Reusable Sidebar */}
-      
-
-      {/* Main Section */}
-      <div className="flex-1 min-w-0 flex flex-col">
-
-        {/* Reusable Topbar */}
-        
+      <div className="flex min-w-0 flex-1 flex-col">
 
         <main className="flex-1 p-5 md:p-7">
 
-          {/* Page Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+          {/* HEADER */}
+
+          <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
 
             <div>
               <h1 className="text-2xl font-semibold text-gray-900">
                 Task Management
               </h1>
 
-              <p className="text-xs text-gray-500 mt-2">
+              <p className="mt-2 text-xs text-gray-500">
                 Create, assign and monitor work across your team.
               </p>
             </div>
 
             <button
-              onClick={() => setShowModal(true)}
-              className="px-5 py-2.5 bg-violet-600 text-white rounded-lg text-xs font-semibold hover:bg-violet-700 shadow-sm"
+              type="button"
+              onClick={openCreateModal}
+              disabled={projectsLoading}
+              className="rounded-lg bg-violet-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              + Create Task
+              {projectsLoading
+                ? "Loading projects..."
+                : "+ Create Task"}
             </button>
 
           </div>
 
-          {/* Toolbar */}
-          <div className="bg-white border border-gray-200 rounded-xl p-3 mb-5">
+          {/* ERROR */}
 
-            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          {error && (
+            <div className="mb-5 flex items-center justify-between rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-600">
 
-              {/* View Toggle */}
+              <span>{error}</span>
+
+              <button
+                type="button"
+                onClick={() => setError("")}
+                className="ml-3 font-semibold"
+              >
+                ×
+              </button>
+
+            </div>
+          )}
+
+          {/* TOOLBAR */}
+
+          <div className="mb-5 rounded-xl border border-gray-200 bg-white p-3">
+
+            <div className="flex flex-col justify-between gap-3 xl:flex-row xl:items-center">
+
+              {/* VIEW SWITCH */}
+
               <div className="flex gap-2">
 
-                <button
-                  onClick={() => setView("Kanban")}
-                  className={`px-4 py-2 rounded-lg text-xs font-medium ${
-                    view === "Kanban"
-                      ? "bg-purple-50 text-violet-700"
-                      : "text-gray-500 hover:bg-gray-50"
-                  }`}
-                >
-                  ▦ Kanban
-                </button>
-
-                <button
-                  onClick={() => setView("List")}
-                  className={`px-4 py-2 rounded-lg text-xs font-medium ${
-                    view === "List"
-                      ? "bg-purple-50 text-violet-700"
-                      : "text-gray-500 hover:bg-gray-50"
-                  }`}
-                >
-                  ☰ List
-                </button>
+                {["Kanban", "List"].map((item) => (
+                  <button
+                    type="button"
+                    key={item}
+                    onClick={() => setView(item)}
+                    className={`rounded-lg px-4 py-2 text-xs font-medium ${
+                      view === item
+                        ? "bg-purple-50 text-violet-700"
+                        : "text-gray-500 hover:bg-gray-50"
+                    }`}
+                  >
+                    {item === "Kanban" ? "▦" : "☰"} {item}
+                  </button>
+                ))}
 
               </div>
 
-              {/* Filters */}
+              {/* FILTERS */}
+
               <div className="flex flex-wrap gap-2">
 
                 <FilterSelect
                   value={filters.project}
                   onChange={(value) =>
-                    setFilters({ ...filters, project: value })
+                    setFilters((previous) => ({
+                      ...previous,
+                      project: value,
+                    }))
                   }
-                  options={["All", "Website Redesign", "Mobile App", "Product Launch"]}
-                  placeholder="Project"
+                  options={[
+                    { value: "All", label: "All Projects" },
+                    ...projects.map((project) => ({
+                      value: project._id,
+                      label: project.name || "Untitled Project",
+                    })),
+                  ]}
                 />
 
                 <FilterSelect
                   value={filters.member}
                   onChange={(value) =>
-                    setFilters({ ...filters, member: value })
+                    setFilters((previous) => ({
+                      ...previous,
+                      member: value,
+                    }))
                   }
-                  options={["All", "MS", "AK", "NW", "LP"]}
-                  placeholder="Assigned Member"
+                  options={[
+                    { value: "All", label: "All Members" },
+                    ...members.map((member) => ({
+                      value: member._id,
+                      label: member.name,
+                    })),
+                  ]}
                 />
 
                 <FilterSelect
                   value={filters.priority}
                   onChange={(value) =>
-                    setFilters({ ...filters, priority: value })
+                    setFilters((previous) => ({
+                      ...previous,
+                      priority: value,
+                    }))
                   }
-                  options={["All", "High", "Medium", "Low"]}
-                  placeholder="Priority"
+                  options={[
+                    { value: "All", label: "All Priorities" },
+                    { value: "urgent", label: "Urgent" },
+                    { value: "high", label: "High" },
+                    { value: "medium", label: "Medium" },
+                    { value: "low", label: "Low" },
+                  ]}
                 />
 
                 <FilterSelect
                   value={filters.status}
                   onChange={(value) =>
-                    setFilters({ ...filters, status: value })
+                    setFilters((previous) => ({
+                      ...previous,
+                      status: value,
+                    }))
                   }
-                  options={["All", "To Do", "In Progress", "In Review", "Completed"]}
-                  placeholder="Status"
+                  options={[
+                    { value: "All", label: "All Statuses" },
+                    ...columns.map((column) => ({
+                      value: column.value,
+                      label: column.label,
+                    })),
+                  ]}
                 />
 
                 <button
-                  onClick={() =>
-                    setFilters({
-                      project: "All",
-                      member: "All",
-                      priority: "All",
-                      status: "All",
-                      deadline: "All",
-                    })
-                  }
-                  className="px-3 py-2 border border-gray-200 rounded-lg text-xs text-gray-500 hover:bg-gray-50"
+                  type="button"
+                  onClick={resetFilters}
+                  className="rounded-lg border border-gray-200 px-3 py-2 text-xs text-gray-500 hover:bg-gray-50"
                 >
                   Reset
                 </button>
@@ -258,132 +699,91 @@ const Tasks = () => {
             </div>
           </div>
 
-          {/* Kanban View */}
-          {view === "Kanban" && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+          {/* EMPTY STATE */}
+
+          {filteredTasks.length === 0 && (
+            <div className="rounded-xl border border-gray-200 bg-white p-10 text-center">
+
+              <h3 className="text-sm font-semibold text-gray-700">
+                No tasks found
+              </h3>
+
+              <p className="mt-2 text-xs text-gray-400">
+                Create a task or change your filters.
+              </p>
+
+              <button
+                type="button"
+                onClick={openCreateModal}
+                disabled={projectsLoading || projects.length === 0}
+                className="mt-4 rounded-lg bg-violet-600 px-4 py-2 text-xs text-white disabled:opacity-50"
+              >
+                Create Task
+              </button>
+
+            </div>
+          )}
+
+          {/* KANBAN VIEW */}
+
+          {view === "Kanban" && filteredTasks.length > 0 && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
 
               {columns.map((column) => {
                 const columnTasks = filteredTasks.filter(
-                  (task) => task.status === column.name
+                  (task) =>
+                    normalizeStatus(task.status) === column.value
                 );
 
                 return (
                   <div
-                    key={column.name}
-                    className="bg-[#f1f2f7] rounded-xl p-3 min-h-[400px]"
+                    key={column.value}
+                    className="min-h-[400px] rounded-xl bg-[#f1f2f7] p-3"
                   >
 
-                    {/* Column Header */}
-                    <div className="flex items-center justify-between mb-4">
+                    <div className="mb-4 flex items-center justify-between">
 
                       <div className="flex items-center gap-2">
-                        <span className={`w-2 h-2 rounded-full ${column.color}`} />
+
+                        <span
+                          className={`h-2 w-2 rounded-full ${column.color}`}
+                        />
 
                         <h2 className="text-xs font-semibold text-gray-800">
-                          {column.name}
+                          {column.label}
                         </h2>
 
                         <span className="text-[10px] text-gray-400">
                           {columnTasks.length}
                         </span>
+
                       </div>
 
                       <button
-                        onClick={() => {
-                          setNewTask((prev) => ({
-                            ...prev,
-                            status: column.name,
-                          }));
-                          setShowModal(true);
-                        }}
-                        className="text-gray-400 hover:text-violet-600 text-lg"
+                        type="button"
+                        onClick={openCreateModal}
+                        disabled={projectsLoading || projects.length === 0}
+                        className="text-lg text-gray-400 hover:text-violet-600 disabled:opacity-40"
                       >
                         +
                       </button>
 
                     </div>
 
-                    {/* Task Cards */}
                     <div className="space-y-3">
 
                       {columnTasks.map((task) => (
-                        <div
-                          key={task.id}
-                          className="bg-white border border-gray-200 rounded-xl p-3 hover:shadow-md transition"
-                        >
-
-                          <div className="flex items-center justify-between mb-3">
-                            <span className={`text-[10px] font-semibold ${priorityStyles[task.priority]}`}>
-                              {task.priority}
-                            </span>
-
-                            <button
-                              onClick={() =>
-                                setTasks((prev) =>
-                                  prev.map((item) =>
-                                    item.id === task.id
-                                      ? {
-                                          ...item,
-                                          status:
-                                            columns[
-                                              (columns.findIndex(
-                                                (col) => col.name === item.status
-                                              ) + 1) % columns.length
-                                            ].name,
-                                        }
-                                      : item
-                                  )
-                                )
-                              }
-                              title="Move to next status"
-                              className="text-gray-400 hover:text-violet-600"
-                            >
-                              ⋯
-                            </button>
-                          </div>
-
-                          <h3 className="text-xs font-semibold text-gray-800 mb-2">
-                            {task.title}
-                          </h3>
-
-                          <p className="text-[10px] text-gray-400">
-                            {task.project}
-                          </p>
-
-                          <div className="flex items-center justify-between mt-5">
-
-                            <div className="flex items-center gap-2">
-                              <span className="text-gray-400 text-xs">
-                                ▢
-                              </span>
-
-                              <span className={`text-[10px] ${
-                                task.overdue
-                                  ? "text-red-500"
-                                  : "text-gray-500"
-                              }`}>
-                                {task.dueDate}
-                              </span>
-                            </div>
-
-                            <div className={`w-7 h-7 rounded-full flex items-center justify-center text-[9px] font-bold ${task.color}`}>
-                              {task.member}
-                            </div>
-
-                          </div>
-                        </div>
+                        <TaskCard
+                          key={task._id}
+                          task={task}
+                        />
                       ))}
 
-                      {/* Add Task Button */}
                       <button
-                        onClick={() => {
-                          setNewTask((prev) => ({
-                            ...prev,
-                            status: column.name,
-                          }));
-                          setShowModal(true);
-                        }}
-                        className="w-full text-left text-[10px] text-gray-400 hover:text-violet-600 py-2"
+                        type="button"
+                        onClick={openCreateModal}
+                        disabled={projectsLoading || projects.length === 0}
+                        className="w-full py-2 text-left text-[10px] text-gray-400 hover:text-violet-600 disabled:opacity-40"
                       >
                         + Add task
                       </button>
@@ -396,61 +796,117 @@ const Tasks = () => {
             </div>
           )}
 
-          {/* List View */}
-          {view === "List" && (
-            <div className="bg-white border border-gray-200 rounded-xl overflow-x-auto">
+          {/* LIST VIEW */}
 
-              <table className="w-full min-w-[750px] text-left">
+          {view === "List" && filteredTasks.length > 0 && (
+            <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
+
+              <table className="w-full min-w-[850px] text-left">
 
                 <thead className="bg-gray-50">
                   <tr className="text-[11px] text-gray-400">
+
                     {[
                       "Task Name",
                       "Project",
-                      "Assigned Member",
+                      "Assigned Members",
                       "Priority",
                       "Deadline",
                       "Status",
+                      "Actions",
                     ].map((heading) => (
-                      <th key={heading} className="px-4 py-4 font-medium">
+                      <th
+                        key={heading}
+                        className="px-4 py-4 font-medium"
+                      >
                         {heading}
                       </th>
                     ))}
+
                   </tr>
                 </thead>
 
                 <tbody>
-                  {filteredTasks.map((task) => (
-                    <tr key={task.id} className="border-t border-gray-100">
 
-                      <td className="px-4 py-4 text-xs font-semibold">
-                        {task.title}
-                      </td>
+                  {filteredTasks.map((task) => {
+                    const assignees = getAssignees(task);
+                    const priority = normalizePriority(task.priority);
 
-                      <td className="px-4 py-4 text-xs text-gray-500">
-                        {task.project}
-                      </td>
+                    return (
+                      <tr
+                        key={task._id}
+                        className="border-t border-gray-100"
+                      >
 
-                      <td className="px-4 py-4 text-xs">
-                        {task.member}
-                      </td>
+                        <td className="px-4 py-4 text-xs font-semibold">
+                          {task.title}
+                        </td>
 
-                      <td className={`px-4 py-4 text-xs font-semibold ${priorityStyles[task.priority]}`}>
-                        {task.priority}
-                      </td>
+                        <td className="px-4 py-4 text-xs text-gray-500">
+                          {task.project?.name || "—"}
+                        </td>
 
-                      <td className="px-4 py-4 text-xs text-gray-500">
-                        {task.dueDate}
-                      </td>
+                        <td className="px-4 py-4 text-xs text-gray-600">
+                          {assignees.length
+                            ? assignees
+                                .map((member) => member.name)
+                                .join(", ")
+                            : "Unassigned"}
+                        </td>
 
-                      <td className="px-4 py-4 text-xs text-gray-600">
-                        {task.status}
-                      </td>
+                        <td className="px-4 py-4">
+                          <span
+                            className={`rounded px-2 py-1 text-[10px] font-semibold ${
+                              priorityStyles[priority] || ""
+                            }`}
+                          >
+                            {priority || "—"}
+                          </span>
+                        </td>
 
-                    </tr>
-                  ))}
+                        <td
+                          className={`px-4 py-4 text-xs ${
+                            isOverdue(task.dueDate, task.status)
+                              ? "text-red-500"
+                              : "text-gray-500"
+                          }`}
+                        >
+                          {formatDate(task.dueDate)}
+                        </td>
+
+                        <td className="px-4 py-4 text-xs text-gray-600">
+                          {formatStatus(task.status)}
+                        </td>
+
+                        <td className="px-4 py-4">
+                          <div className="flex gap-3">
+
+                            <button
+                              type="button"
+                              onClick={() => handleStatusChange(task)}
+                              disabled={updatingTask === task._id}
+                              className="text-xs text-violet-600 disabled:opacity-50"
+                            >
+                              Next status
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteTask(task._id)}
+                              disabled={updatingTask === task._id}
+                              className="text-xs text-red-500 disabled:opacity-50"
+                            >
+                              Delete
+                            </button>
+
+                          </div>
+                        </td>
+
+                      </tr>
+                    );
+                  })}
+
                 </tbody>
-
               </table>
             </div>
           )}
@@ -458,171 +914,30 @@ const Tasks = () => {
         </main>
       </div>
 
-      {/* Create Task Modal */}
+      {/* CREATE TASK MODAL */}
+
       {showModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-
-          <div className="bg-white rounded-xl p-6 w-full max-w-md shadow-xl">
-
-            <div className="flex items-center justify-between mb-5">
-              <h2 className="text-lg font-semibold text-gray-900">
-                Create New Task
-              </h2>
-
-              <button
-                onClick={() => setShowModal(false)}
-                className="text-gray-400 text-xl"
-              >
-                ×
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateTask} className="space-y-4">
-
-              <div>
-                <label className="block text-xs font-medium mb-2">
-                  Task Name
-                </label>
-                <input
-                  required
-                  value={newTask.title}
-                  onChange={(e) =>
-                    setNewTask({ ...newTask, title: e.target.value })
-                  }
-                  placeholder="Enter task name"
-                  className="w-full border border-gray-200 rounded-lg p-3 text-xs outline-none focus:border-violet-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium mb-2">
-                  Project
-                </label>
-                <select
-                  value={newTask.project}
-                  onChange={(e) =>
-                    setNewTask({ ...newTask, project: e.target.value })
-                  }
-                  className="w-full border border-gray-200 rounded-lg p-3 text-xs"
-                >
-                  <option>Website Redesign</option>
-                  <option>Mobile App</option>
-                  <option>Product Launch</option>
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-
-                <div>
-                  <label className="block text-xs font-medium mb-2">
-                    Priority
-                  </label>
-                  <select
-                    value={newTask.priority}
-                    onChange={(e) =>
-                      setNewTask({ ...newTask, priority: e.target.value })
-                    }
-                    className="w-full border border-gray-200 rounded-lg p-3 text-xs"
-                  >
-                    <option>High</option>
-                    <option>Medium</option>
-                    <option>Low</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium mb-2">
-                    Status
-                  </label>
-                  <select
-                    value={newTask.status}
-                    onChange={(e) =>
-                      setNewTask({ ...newTask, status: e.target.value })
-                    }
-                    className="w-full border border-gray-200 rounded-lg p-3 text-xs"
-                  >
-                    {columns.map((column) => (
-                      <option key={column.name}>{column.name}</option>
-                    ))}
-                  </select>
-                </div>
-
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-
-                <div>
-                  <label className="block text-xs font-medium mb-2">
-                    Due Date
-                  </label>
-                  <input
-                    type="date"
-                    value={newTask.dueDate}
-                    onChange={(e) =>
-                      setNewTask({ ...newTask, dueDate: e.target.value })
-                    }
-                    className="w-full border border-gray-200 rounded-lg p-3 text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium mb-2">
-                    Assigned Member
-                  </label>
-                  <select
-                    value={newTask.member}
-                    onChange={(e) =>
-                      setNewTask({ ...newTask, member: e.target.value })
-                    }
-                    className="w-full border border-gray-200 rounded-lg p-3 text-xs"
-                  >
-                    <option value="MS">Maya</option>
-                    <option value="AK">Arnav</option>
-                    <option value="NW">Noah</option>
-                    <option value="LP">Lena</option>
-                  </select>
-                </div>
-
-              </div>
-
-              <div className="flex justify-end gap-3 pt-3">
-
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  className="px-4 py-2.5 border border-gray-200 rounded-lg text-xs"
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="submit"
-                  className="px-5 py-2.5 bg-violet-600 text-white rounded-lg text-xs font-semibold hover:bg-violet-700"
-                >
-                  Create Task
-                </button>
-
-              </div>
-
-            </form>
-          </div>
-        </div>
+        <CreateTaskModal
+          onClose={() => setShowModal(false)}
+          onTaskCreated={handleTaskCreated}
+        />
       )}
 
     </div>
   );
 };
 
-// Reusable Filter Component
-const FilterSelect = ({ value, onChange, options, placeholder }) => (
+// ================= REUSABLE FILTER =================
+
+const FilterSelect = ({ value, onChange, options }) => (
   <select
     value={value}
     onChange={(e) => onChange(e.target.value)}
-    className="px-3 py-2 border border-gray-200 rounded-lg text-[10px] text-gray-600 bg-white outline-none focus:border-violet-500"
+    className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-[10px] text-gray-600 outline-none focus:border-violet-500"
   >
     {options.map((option) => (
-      <option key={option} value={option}>
-        {option === "All" ? `All ${placeholder}` : option}
+      <option key={option.value} value={option.value}>
+        {option.label}
       </option>
     ))}
   </select>

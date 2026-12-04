@@ -7,6 +7,7 @@ const Organization = require("../Model/organizations.model");
 const OrganizationMember = require("../Model/organizationMembers.model");
 const Activity = require("../Model/activities.model");
 const Notification = require("../Model/notifications.model");
+const Team = require("../Model/team.model");
 
 // --------------------------------------------------
 // HELPERS
@@ -64,40 +65,53 @@ const normalizeIds = (ids) => [
   ...new Set(ids.map((id) => id.toString())),
 ];
 
-const validateAssignees = async (organizationId, assignees) => {
+const validateTeamAssignees = async (
+  organizationId,
+  teamId,
+  assignees
+) => {
   if (!Array.isArray(assignees)) {
     return {
       valid: false,
-      message: "Assignees must be an array",
+      message: "Assignees must be an array.",
     };
   }
 
   if (!assignees.every(isValidId)) {
     return {
       valid: false,
-      message: "Invalid assignee ID",
+      message: "Invalid assignee ID.",
     };
   }
 
   const uniqueIds = normalizeIds(assignees);
 
-  if (!uniqueIds.length) {
+  const team = await Team.findOne({
+    _id: teamId,
+    organizationId,
+  });
+
+  if (!team) {
     return {
-      valid: true,
-      ids: [],
+      valid: false,
+      message: "Team not found in this organization.",
     };
   }
 
-  const members = await OrganizationMember.find({
-    organization: organizationId,
-    user: { $in: uniqueIds },
-    status: "active",
-  }).select("user");
+  // Only users belonging to this team can receive its tasks.
+  const allowedMemberIds = [
+    team.leader.toString(),
+    ...team.members.map((member) => member.user.toString()),
+  ];
 
-  if (members.length !== uniqueIds.length) {
+  const invalidAssignee = uniqueIds.some(
+    (id) => !allowedMemberIds.includes(id)
+  );
+
+  if (invalidAssignee) {
     return {
       valid: false,
-      message: "All assignees must be active organization members",
+      message: "You can assign tasks only to your own team members.",
     };
   }
 
@@ -156,6 +170,7 @@ exports.createTask = async (req, res) => {
       labels,
       order,
       parentTask,
+      teamId,
     } = req.body;
 
     if (!isValidId(organizationId) || !isValidId(projectId)) {
@@ -185,6 +200,35 @@ exports.createTask = async (req, res) => {
         message: "Organization membership required",
       });
     }
+
+      // Validate team ID
+if (!isValidId(teamId)) {
+  return res.status(400).json({
+    success: false,
+    message: "Valid team ID is required.",
+  });
+}
+
+// Find team in this organization
+const team = await Team.findOne({
+  _id: teamId,
+  organizationId,
+});
+
+if (!team) {
+  return res.status(404).json({
+    success: false,
+    message: "Team not found.",
+  });
+}
+
+// Only the current team leader can create tasks
+if (team.leader.toString() !== userId.toString()) {
+  return res.status(403).json({
+    success: false,
+    message: "Only this team's leader can create team tasks.",
+  });
+}
 
     const project = await Project.findOne({
       _id: projectId,
@@ -301,23 +345,24 @@ exports.createTask = async (req, res) => {
       });
     }
 
-    let validatedAssignees = [];
+      let validatedAssignees = [];
 
-    if (assignees !== undefined) {
-      const result = await validateAssignees(
-        organizationId,
-        assignees
-      );
+if (assignees !== undefined) {
+  const result = await validateTeamAssignees(
+    organizationId,
+    teamId,
+    assignees
+  );
 
-      if (!result.valid) {
-        return res.status(400).json({
-          success: false,
-          message: result.message,
-        });
-      }
+  if (!result.valid) {
+    return res.status(400).json({
+      success: false,
+      message: result.message,
+    });
+  }
 
-      validatedAssignees = result.ids;
-    }
+  validatedAssignees = result.ids;
+}
 
     // Validate parent task belongs to the same project.
     let parentTaskId = null;
@@ -350,6 +395,7 @@ exports.createTask = async (req, res) => {
 
     const task = await Task.create({
       organization: organizationId,
+      team: teamId,
       project: projectId,
       title: title.trim(),
       description,
@@ -1112,10 +1158,48 @@ exports.updateAssignees = async (req, res) => {
       });
     }
 
-    const result = await validateAssignees(
-      organizationId,
-      assignees
-    );
+    // Check whether task has a team
+if (!task.team) {
+  return res.status(400).json({
+    success: false,
+    message: "This task has not been assigned to a team yet.",
+  });
+}
+
+// Find the task's team
+const team = await Team.findOne({
+  _id: task.team,
+  organizationId,
+});
+
+if (!team) {
+  return res.status(404).json({
+    success: false,
+    message: "Task team not found.",
+  });
+}
+
+// Only the team leader can reassign tasks
+if (team.leader.toString() !== userId.toString()) {
+  return res.status(403).json({
+    success: false,
+    message: "Only this team's leader can reassign its tasks.",
+  });
+}
+
+// Validate selected users against this team
+const result = await validateTeamAssignees(
+  organizationId,
+  task.team,
+  assignees
+);
+
+if (!result.valid) {
+  return res.status(400).json({
+    success: false,
+    message: result.message,
+  });
+}
 
     if (!result.valid) {
       return res.status(400).json({

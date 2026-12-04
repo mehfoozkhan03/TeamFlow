@@ -29,4 +29,25 @@ router.patch("/:organizationId", protect, c.updateOrganization);
 // Archive organization
 router.delete("/:organizationId", protect, c.deleteOrganization);
 
+// Organization dashboard
+router.get(
+  "/:organizationId/dashboard",
+  protect,
+  c.getOrganizationDashboard
+);
+
+// Leader report analytics
+router.get(
+  "/:organizationId/reports/analytics",
+  protect,
+  c.getLeaderReportAnalytics
+);
+
+// Get organization details
+router.get(
+  "/:organizationId",
+  protect,
+  c.getOrganizationById
+);
+
 module.exports = router;

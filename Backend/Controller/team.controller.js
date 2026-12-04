@@ -332,6 +332,77 @@ exports.getOrganizationTeams = async (req, res) => {
 
 
 
+exports.getTeamSettings = async (req, res) => {
+  try {
+    const userId = req.user?._id || req.user?.id || req.user?.userId;
+    const { orgId, teamId } = req.params;
+
+    // Authentication
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+    }
+
+    // Validate IDs
+    if (
+      !mongoose.isValidObjectId(orgId) ||
+      !mongoose.isValidObjectId(teamId)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid organization or team ID.",
+      });
+    }
+
+    // Verify active organization membership
+    const membership = await Membership.findOne({
+      user: userId,
+      organization: orgId,
+      status: "active",
+    });
+
+    if (!membership) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not an active member of this organization.",
+      });
+    }
+
+    // Fetch team belonging to this organization
+    const team = await Team.findOne({
+      _id: teamId,
+      organizationId: orgId,
+    })
+      .populate("organizationId", "name")
+      .populate("leader", "name email")
+      .populate("members.user", "name email avatar")
+      .lean();
+
+    if (!team) {
+      return res.status(404).json({
+        success: false,
+        message: "Team not found in this organization.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Team settings fetched successfully.",
+      team,
+    });
+  } catch (error) {
+    console.error("Get Team Settings Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch team settings.",
+    });
+  }
+};
+
+
  // =====================================
  // GET LOGGED-IN USER TEAMS
  // GET /api/teams/my-teams

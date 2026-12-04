@@ -1,253 +1,327 @@
 
-import React, { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useOutletContext } from "react-router-dom";
+import {
+  CheckCircle,
+  ClipboardList,
+  Users,
+  FolderKanban,
+  Clock,
+  AlertCircle,
+  Filter,
+  RefreshCw,
+} from "lucide-react";
 
-// Reusable Components
+import { ApiCall } from "../../../Api/ApiCall";
 
-
-// Activity Data
-const initialActivities = [
-  {
-    id: 1,
-    group: "Today",
-    type: "completed",
-    title: 'Maya completed "Create visual design concepts"',
-    description: "Website Redesign",
-    time: "12 minutes ago",
-  },
-  {
-    id: 2,
-    group: "Today",
-    type: "task",
-    title: 'Arnav moved "Finalize dashboard wireframes" to In Review',
-    description: "Website Redesign",
-    time: "1 hour ago",
-  },
-  {
-    id: 3,
-    group: "Yesterday",
-    type: "member",
-    title: "Lena Park joined Nova Studio",
-    description: "Invited by Arnav Kharade",
-    time: "Yesterday, 4:32 PM",
-  },
-  {
-    id: 4,
-    group: "Yesterday",
-    type: "project",
-    title: "Noah created Product Launch",
-    description: "Project created",
-    time: "Yesterday, 11:08 AM",
-  },
-  {
-    id: 5,
-    group: "Earlier",
-    type: "task",
-    title: 'Arnav assigned "Set up analytics events" to himself',
-    description: "Website Redesign",
-    time: "Monday, 2:16 PM",
-  },
-  {
-    id: 6,
-    group: "Earlier",
-    type: "member",
-    title: "Maya Singh joined Nova Studio",
-    description: "Invited by Arnav Kharade",
-    time: "June 20, 2025",
-  },
-];
-
-// Activity Icon
 const ActivityIcon = ({ type }) => {
   const icons = {
-    completed: "✓",
-    task: "⌁",
-    member: "♧",
-    project: "▱",
+    task: <ClipboardList size={17} />,
+    project: <FolderKanban size={17} />,
+    member: <Users size={17} />,
+    completed: <CheckCircle size={17} />,
+    default: <Clock size={17} />,
   };
 
   return (
-    <div className="relative z-10 w-9 h-9 rounded-full bg-purple-50 text-violet-600 flex items-center justify-center text-lg font-semibold border-4 border-white">
-      {icons[type]}
+    <div className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-4 border-white bg-purple-50 text-violet-600">
+      {icons[type] || icons.default}
     </div>
   );
 };
 
-// Main Activity Component
-const OwnerActivity = () => {
-  const [activities] = useState(initialActivities);
+const getGroup = (date) => {
+  const activityDate = new Date(date);
+
+  if (Number.isNaN(activityDate.getTime())) return "Earlier";
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+
+  if (activityDate >= today) return "Today";
+  if (activityDate >= yesterday) return "Yesterday";
+
+  return "Earlier";
+};
+
+const formatTime = (date) => {
+  const activityDate = new Date(date);
+
+  if (Number.isNaN(activityDate.getTime())) return "Unknown date";
+
+  const diff = Math.max(
+    0,
+    Math.floor((Date.now() - activityDate.getTime()) / 1000)
+  );
+
+  if (diff < 60) return "Just now";
+  if (diff < 3600) return `${Math.floor(diff / 60)} minutes ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)} hours ago`;
+
+  return activityDate.toLocaleString("en-IN", {
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+};
+
+const getActivityType = (activity) => {
+  const action = activity.action?.toLowerCase() || "";
+
+  if (
+    activity.entityType === "task" &&
+    ["completed", "complete", "task_completed"].includes(action)
+  ) {
+    return "completed";
+  }
+
+  return activity.entityType || "default";
+};
+
+const LeaderActivity = () => {
+  // orgId comes from LeaderLayout's Outlet context.
+  const outletData = useOutletContext() || {};
+  const { orgId } = outletData;
+
+  const [activities, setActivities] = useState([]);
   const [filter, setFilter] = useState("All activity");
   const [showFilter, setShowFilter] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  // Filter Activities
-  const filteredActivities = activities.filter((activity) => {
-    if (filter === "All activity") return true;
-    if (filter === "Tasks") {
-      return ["task", "completed"].includes(activity.type);
+  const fetchActivities = async () => {
+    if (!orgId) {
+      setActivities([]);
+      setError("Organization ID is missing from LeaderLayout.");
+      setLoading(false);
+      return;
     }
-    if (filter === "Projects") return activity.type === "project";
-    if (filter === "Members") return activity.type === "member";
 
-    return true;
-  });
+    try {
+      setLoading(true);
+      setError("");
 
-  // Group Activities
-  const groups = ["Today", "Yesterday", "Earlier"];
+      const response = await ApiCall.get(
+        `/organizations/${orgId}/activities`,
+        {
+          params: {
+            page: 1,
+            limit: 50,
+          },
+        }
+      );
+
+      const responseData = response?.data;
+
+      const activityList = Array.isArray(responseData?.data)
+        ? responseData.data
+        : Array.isArray(responseData?.activities)
+        ? responseData.activities
+        : [];
+
+      setActivities(activityList);
+    } catch (err) {
+      console.error(
+        "Leader activity fetch error:",
+        err.response?.data || err
+      );
+
+      setError(
+        err.response?.data?.message ||
+          "Failed to load organization activities."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchActivities();
+  }, [orgId]);
+
+  const filteredActivities = useMemo(() => {
+    return activities.filter((activity) => {
+      if (filter === "All activity") return true;
+      if (filter === "Tasks") return activity.entityType === "task";
+      if (filter === "Projects") return activity.entityType === "project";
+      if (filter === "Members") return activity.entityType === "member";
+
+      return true;
+    });
+  }, [activities, filter]);
+
+  const groupedActivities = useMemo(() => {
+    const groups = ["Today", "Yesterday", "Earlier"];
+
+    return groups.map((group) => ({
+      name: group,
+      activities: filteredActivities.filter(
+        (activity) => getGroup(activity.createdAt) === group
+      ),
+    }));
+  }, [filteredActivities]);
 
   return (
-    <div className="flex min-h-screen bg-[#f8f9fc]">
+    <div className="min-h-full bg-[#f8f9fc]">
+      <main className="p-5 md:p-7">
+        {/* Header */}
+        <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <h1 className="text-2xl font-semibold text-gray-900">
+              Activity
+            </h1>
 
-      {/* Reusable Sidebar */}
-      
+            <p className="mt-2 text-xs text-gray-500">
+              A chronological history of work happening in your organization.
+            </p>
+          </div>
 
-      {/* Main Content */}
-      <div className="flex-1 min-w-0 flex flex-col">
+          {/* Filter */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setShowFilter((prev) => !prev)}
+              className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+            >
+              <Filter size={14} />
+              {filter}
+              <span className="text-gray-400">⌄</span>
+            </button>
 
-        {/* Reusable Topbar */}
-        
-
-        <main className="flex-1 p-5 md:p-7">
-
-          {/* Page Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7">
-
-            <div>
-              <h1 className="text-2xl font-semibold text-gray-900">
-                Activity
-              </h1>
-
-              <p className="text-xs text-gray-500 mt-2">
-                A chronological history of work happening in Nova Studio.
-              </p>
-            </div>
-
-            {/* Filter Button */}
-            <div className="relative">
-
-              <button
-                onClick={() => setShowFilter(!showFilter)}
-                className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-xs font-medium text-gray-700 hover:bg-gray-50"
-              >
-                <span>⚲</span>
-                Filter activity
-                <span className="text-gray-400">⌄</span>
-              </button>
-
-              {showFilter && (
-                <div className="absolute right-0 top-12 z-30 bg-white border border-gray-200 shadow-lg rounded-lg w-44 py-2">
-
-                  {[
-                    "All activity",
-                    "Tasks",
-                    "Projects",
-                    "Members",
-                  ].map((item) => (
+            {showFilter && (
+              <div className="absolute right-0 top-12 z-30 w-44 rounded-lg border border-gray-200 bg-white py-2 shadow-lg">
+                {["All activity", "Tasks", "Projects", "Members"].map(
+                  (item) => (
                     <button
                       key={item}
+                      type="button"
                       onClick={() => {
                         setFilter(item);
                         setShowFilter(false);
                       }}
-                      className={`w-full text-left px-4 py-2.5 text-xs hover:bg-purple-50 ${
+                      className={`w-full px-4 py-2.5 text-left text-xs hover:bg-purple-50 ${
                         filter === item
-                          ? "text-violet-600 font-semibold bg-purple-50"
+                          ? "bg-purple-50 font-semibold text-violet-600"
                           : "text-gray-600"
                       }`}
                     >
                       {item}
                     </button>
-                  ))}
-
-                </div>
-              )}
-
-            </div>
+                  )
+                )}
+              </div>
+            )}
           </div>
+        </div>
 
-          {/* Activity Timeline */}
-          <div className="bg-white border border-gray-200 rounded-xl p-5 md:p-7">
+        {/* Timeline */}
+        <div className="rounded-xl border border-gray-200 bg-white p-5 md:p-7">
+          {loading && (
+            <div className="py-16 text-center text-sm text-gray-500">
+              Loading activities...
+            </div>
+          )}
 
-            {groups.map((group) => {
-              const groupActivities = filteredActivities.filter(
-                (activity) => activity.group === group
-              );
+          {!loading && error && (
+            <div className="py-12 text-center">
+              <AlertCircle
+                className="mx-auto mb-3 text-red-500"
+                size={28}
+              />
 
-              if (groupActivities.length === 0) return null;
+              <p className="text-sm text-red-500">{error}</p>
+
+              <button
+                type="button"
+                onClick={fetchActivities}
+                className="mt-4 inline-flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-700"
+              >
+                <RefreshCw size={14} />
+                Try Again
+              </button>
+            </div>
+          )}
+
+          {!loading &&
+            !error &&
+            groupedActivities.map(({ name, activities: groupActivities }) => {
+              if (!groupActivities.length) return null;
 
               return (
-                <div key={group} className="mb-5 last:mb-0">
-
-                  {/* Group Heading */}
-                  <h3 className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-4">
-                    {group}
+                <div key={name} className="mb-6 last:mb-0">
+                  <h3 className="mb-4 text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                    {name}
                   </h3>
 
-                  {/* Timeline */}
                   <div className="relative">
+                    <div className="absolute bottom-0 left-[17px] top-4 w-px bg-gray-200" />
 
-                    {/* Vertical Line */}
-                    <div className="absolute left-[17px] top-4 bottom-0 w-px bg-gray-200" />
+                    {groupActivities.map((activity) => {
+                      const type = getActivityType(activity);
 
-                    {groupActivities.map((activity) => (
+                      return (
+                        <div
+                          key={activity._id}
+                          className="relative flex items-start gap-4 pb-8 last:pb-2"
+                        >
+                          <ActivityIcon type={type} />
 
-                      <div
-                        key={activity.id}
-                        className="relative flex items-start gap-4 pb-8 last:pb-7"
-                      >
+                          <div className="min-w-0 flex-1 pt-1">
+                            <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                              <h4 className="text-xs font-semibold leading-relaxed text-gray-800">
+                                {activity.summary ||
+                                  `${activity.actor?.name || "Someone"} performed ${
+                                    activity.action || "an action"
+                                  }`}
+                              </h4>
 
-                        {/* Icon */}
-                        <ActivityIcon type={activity.type} />
+                              <span className="whitespace-nowrap text-[10px] text-gray-400">
+                                {formatTime(activity.createdAt)}
+                              </span>
+                            </div>
 
-                        {/* Activity Details */}
-                        <div className="flex-1 min-w-0 pt-1">
+                            <p className="mt-2 text-[10px] text-gray-400">
+                              {activity.project?.name ||
+                                activity.task?.title ||
+                                activity.entityType}
+                            </p>
 
-                          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-
-                            <h4 className="text-xs font-semibold text-gray-800 leading-relaxed">
-                              {activity.title}
-                            </h4>
-
-                            <span className="text-[10px] text-gray-400 whitespace-nowrap">
-                              {activity.time}
-                            </span>
-
+                            <p className="mt-1 text-[10px] text-gray-400">
+                              By {activity.actor?.name || "Unknown user"}
+                            </p>
                           </div>
-
-                          <p className="text-[10px] text-gray-400 mt-2">
-                            {activity.description}
-                          </p>
-
                         </div>
-
-                      </div>
-
-                    ))}
-
+                      );
+                    })}
                   </div>
                 </div>
               );
             })}
 
-            {/* Empty State */}
-            {filteredActivities.length === 0 && (
-              <div className="py-16 text-center">
-                <div className="text-3xl mb-3">◷</div>
+          {!loading && !error && filteredActivities.length === 0 && (
+            <div className="py-16 text-center">
+              <Clock
+                className="mx-auto mb-3 text-gray-300"
+                size={32}
+              />
 
-                <h3 className="text-sm font-semibold text-gray-700">
-                  No activities found
-                </h3>
+              <h3 className="text-sm font-semibold text-gray-700">
+                No activities found
+              </h3>
 
-                <p className="text-xs text-gray-400 mt-2">
-                  There are no activities in this category yet.
-                </p>
-              </div>
-            )}
-
-          </div>
-
-        </main>
-      </div>
+              <p className="mt-2 text-xs text-gray-400">
+                There are no activities in this category yet.
+              </p>
+            </div>
+          )}
+        </div>
+      </main>
     </div>
   );
 };
 
-export default OwnerActivity;
+export default LeaderActivity;
