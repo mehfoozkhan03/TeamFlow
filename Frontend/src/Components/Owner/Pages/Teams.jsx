@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useOutletContext } from "react-router-dom";
 
 import {
   Users,
@@ -17,7 +17,7 @@ import PageHeader from "../Components/PageHeader";
 import { getOrganizationTeams } from "../../../Services/TeamServices";
 
 export const Teams = () => {
-  const { orgId } = useParams();
+  const { organizationId } = useOutletContext();
   const navigate = useNavigate();
 
   const [teams, setTeams] = useState([]);
@@ -34,7 +34,7 @@ export const Teams = () => {
       setLoading(true);
       setError("");
 
-      const response = await getOrganizationTeams(orgId);
+      const response = await getOrganizationTeams(organizationId);
 
       console.log("Teams API Response:", response);
 
@@ -51,14 +51,14 @@ export const Teams = () => {
   };
 
   useEffect(() => {
-    if (orgId) {
+    if (organizationId) {
       fetchTeams();
     }
-  }, [orgId]);
+  }, [organizationId]);
 
   // Create team navigation
   const handleCreateTeam = () => {
-    navigate(`/org/${orgId}/teams/create`);
+    navigate(`/org/${organizationId}/teams/create`);
   };
 
   // Open invitation code

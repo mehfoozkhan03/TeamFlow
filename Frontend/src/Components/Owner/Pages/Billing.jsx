@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useOutletContext } from "react-router-dom";
 import {
   CreditCard,
   Receipt,
@@ -19,7 +19,7 @@ import {
 } from "../../../Services/OwnerServices";
 
 export const Billing = () => {
-  const { orgId } = useParams();
+  const { organizationId } = useOutletContext();
 
   const [subscription, setSubscription] = useState(null);
   const [plans, setPlans] = useState([]);
@@ -34,7 +34,7 @@ export const Billing = () => {
       setError("");
 
       const [subscriptionResult, plansResult] = await Promise.allSettled([
-        getOrganizationSubscription(orgId),
+        getOrganizationSubscription(organizationId),
         getActivePlans(),
       ]);
 
@@ -66,8 +66,8 @@ export const Billing = () => {
   };
 
   useEffect(() => {
-    if (orgId) fetchBillingData();
-  }, [orgId]);
+    if (organizationId) fetchBillingData();
+  }, [organizationId]);
 
   const handleCancelSubscription = async () => {
     const confirmed = window.confirm(
@@ -80,7 +80,7 @@ export const Billing = () => {
       setActionLoading(true);
       setMessage("");
 
-      const result = await cancelOrganizationSubscription(orgId, true);
+      const result = await cancelOrganizationSubscription(organizationId, true);
 
       setSubscription(result.subscription || null);
       setMessage(result.message || "Subscription canceled successfully.");

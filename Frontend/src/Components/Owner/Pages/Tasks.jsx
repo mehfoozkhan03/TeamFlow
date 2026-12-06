@@ -1,6 +1,7 @@
 
-import { useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useEffect, useMemo, useState, useCallback } from "react";
+import { useOutletContext } from "react-router-dom";
+
 import {
   CheckSquare,
   Clock,
@@ -17,7 +18,7 @@ import StatusBadge from "../Components/StatusBadge";
 import { getOwnerTasks } from "../../../Services/OwnerServices";
 
 export const Tasks = () => {
-  const { orgId } = useParams();
+  const { organizationId } = useOutletContext();
 
   const [tasks, setTasks] = useState([]);
   const [search, setSearch] = useState("");
@@ -25,30 +26,56 @@ export const Tasks = () => {
   const [error, setError] = useState("");
 
   // Fetch organization tasks
-  const fetchTasks = async () => {
+  const fetchTasks = useCallback(async () => {
+    if (!organizationId) {
+      setError("Organization ID is missing.");
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       setError("");
 
-      const response = await getOwnerTasks(orgId);
+      console.log("Fetching owner tasks:", organizationId);
 
-      setTasks(response?.data || []);
-    } catch (error) {
+      const response = await getOwnerTasks(organizationId);
+
+      console.log("Owner Tasks API Response:", response);
+
+      // Handle different API response structures
+      const taskList =
+        Array.isArray(response)
+          ? response
+          : Array.isArray(response?.tasks)
+            ? response.tasks
+            : Array.isArray(response?.data?.tasks)
+              ? response.data.tasks
+              : Array.isArray(response?.data)
+                ? response.data
+                : [];
+
+      setTasks(taskList);
+    } catch (err) {
+      console.error("Fetch Tasks Error:", err);
+
       setError(
-        error.response?.data?.message ||
-          "Unable to fetch organization tasks"
+        err?.response?.data?.message ||
+        err?.response?.data?.msg ||
+        err?.message ||
+        "Unable to fetch organization tasks."
       );
+
+      setTasks([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, [organizationId]);
 
   // Fetch tasks when organization ID changes
   useEffect(() => {
-    if (orgId) {
-      fetchTasks();
-    }
-  }, [orgId]);
+    fetchTasks();
+  }, [fetchTasks]);
 
   // Calculate task statistics
   const totalTasks = tasks.length;
@@ -63,9 +90,11 @@ export const Tasks = () => {
 
   // Search tasks
   const filteredTasks = useMemo(() => {
-    return tasks.filter((task) => {
-      const searchValue = search.toLowerCase();
+    const searchValue = search.toLowerCase().trim();
 
+    if (!searchValue) return tasks;
+
+    return tasks.filter((task) => {
       return (
         task.title?.toLowerCase().includes(searchValue) ||
         task.project?.name?.toLowerCase().includes(searchValue) ||
@@ -86,7 +115,7 @@ export const Tasks = () => {
       done: "Completed",
     };
 
-    return statusLabels[status] || status;
+    return statusLabels[status] || status || "Unknown";
   };
 
   return (
@@ -100,19 +129,19 @@ export const Tasks = () => {
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <StatCard
           title="Total Tasks"
-          value={totalTasks}
+          value={loading ? "..." : totalTasks}
           icon={CheckSquare}
         />
 
         <StatCard
           title="In Progress"
-          value={inProgressTasks}
+          value={loading ? "..." : inProgressTasks}
           icon={Clock}
         />
 
         <StatCard
           title="Completed"
-          value={completedTasks}
+          value={loading ? "..." : completedTasks}
           icon={CheckCircle}
         />
       </div>
@@ -146,8 +175,15 @@ export const Tasks = () => {
 
       {/* Error */}
       {error && (
-        <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">
-          {error}
+        <div className="mb-4 flex items-center justify-between rounded-lg bg-red-50 p-3 text-sm text-red-600">
+          <span>{error}</span>
+
+          <button
+            onClick={fetchTasks}
+            className="font-semibold underline"
+          >
+            Retry
+          </button>
         </div>
       )}
 
@@ -167,7 +203,11 @@ export const Tasks = () => {
               colSpan={4}
               className="px-5 py-8 text-center text-slate-500"
             >
-              {search ? "No matching tasks found." : "No tasks found."}
+              {error
+                ? "Unable to display tasks."
+                : search
+                  ? "No matching tasks found."
+                  : "No tasks found."}
             </td>
           </tr>
         ) : (

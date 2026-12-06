@@ -82,11 +82,19 @@ useEffect(() => {
           ownedOrganization.orgId;
 
         if (orgId) {
-          navigate(`/org/${orgId}/overview`, {
-            replace: true,
-          });
-          return;
-        }
+  console.log("Redirecting organization owner to Owner Dashboard:", orgId);
+
+  navigate("/owner/overview", {
+    replace: true,
+    state: {
+      organizationId: String(orgId),
+      organization: ownedOrganization,
+      organizationRole: "owner",
+    },
+  });
+
+  return;
+}
       }
 
       // 2. Existing team membership

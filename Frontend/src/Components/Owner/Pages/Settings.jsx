@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useOutletContext } from "react-router-dom";
 import {
   Settings as SettingsIcon,
   Building2,
@@ -14,7 +14,7 @@ import {
 } from "../../../Services/OwnerServices";
 
 export const Settings = () => {
-  const { orgId } = useParams();
+  const { organizationId } = useOutletContext();
 
   const [formData, setFormData] = useState({
     name: "",
@@ -45,7 +45,7 @@ export const Settings = () => {
       setLoading(true);
       setError("");
 
-      const response = await getOrganizationDetails(orgId);
+      const response = await getOrganizationDetails(organizationId);
       const organization = response?.organization;
 
       if (!organization) {
@@ -69,8 +69,8 @@ export const Settings = () => {
   };
 
   useEffect(() => {
-    if (orgId) fetchOrganization();
-  }, [orgId]);
+    if (organizationId) fetchOrganization();
+  }, [organizationId]);
 
   // HANDLE INPUT CHANGES
   const handleChange = (event) => {
@@ -109,7 +109,7 @@ export const Settings = () => {
       setError("");
       setSuccess("");
 
-      const response = await updateOrganizationDetails(orgId, {
+      const response = await updateOrganizationDetails(organizationId, {
         name: formData.name.trim(),
         description: formData.description.trim(),
         timezone: formData.timezone,

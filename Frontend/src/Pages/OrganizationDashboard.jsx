@@ -13,38 +13,59 @@ import {
 import { getOrganizationById } from "../Services/OrganizationServices";
 
 const OrganizationDashboard = () => {
-  const { orgId } = useParams();
+  const { organizationId } = useOutletContext();
   const navigate = useNavigate();
 
   const [organization, setOrganization] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
+
+useEffect(() => {
     const fetchOrganization = async () => {
-      try {
-        setLoading(true);
-        setError("");
+        try {
+            setLoading(true);
+            setError("");
 
-        const response = await getOrganizationById(orgId);
+            const response = await getOrganizationById(orgId);
 
-        setOrganization(response.data.organization);
-      } catch (err) {
-        console.error("Organization dashboard error:", err);
+            console.log("Organization API response:", response);
 
-        setError(
-          err.response?.data?.message ||
-          "Unable to load organization"
-        );
-      } finally {
-        setLoading(false);
-      }
+            // Handle the possible response structures
+            const organization =
+                response?.organization ??
+                response?.data?.organization ??
+                response?.data ??
+                response;
+
+            if (!organization?._id) {
+                throw new Error(
+                    "Organization data not found in API response"
+                );
+            }
+
+            setOrganization(organization);
+
+        } catch (err) {
+            console.error(
+                "Organization dashboard error:",
+                err.response?.data || err
+            );
+
+            setError(
+                err.response?.data?.message ||
+                err.message ||
+                "Unable to load organization"
+            );
+        } finally {
+            setLoading(false);
+        }
     };
 
     if (orgId) {
-      fetchOrganization();
+        fetchOrganization();
     }
-  }, [orgId]);
+}, [orgId]);
 
   const copyOrganizationCode = async () => {
     try {

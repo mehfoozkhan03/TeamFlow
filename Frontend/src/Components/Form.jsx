@@ -5,6 +5,7 @@ import { useSelector, useDispatch } from "react-redux";
 
 import { signupUser, loginUser } from "../Store/User/User";
 import { validateForm } from "../utils/validation";
+import { getMyOrganizations } from "../Services/OrganizationServices";
 
 export const Form = ({ props = [], button }) => {
   const location = useLocation();
@@ -51,109 +52,163 @@ export const Form = ({ props = [], button }) => {
   };
 
 
+
 const handleSubmit = async (e) => {
-  e.preventDefault();
+    e.preventDefault();
 
-  const validationErrors = validateForm(form, isSignup);
-  setErrors(validationErrors);
+    const validationErrors = validateForm(form, isSignup);
+    setErrors(validationErrors);
 
-  if (Object.keys(validationErrors).length > 0) return;
+    if (Object.keys(validationErrors).length > 0) return;
 
-  try {
-    // ================= SIGNUP =================
-    if (isSignup) {
-      await dispatch(signupUser(form)).unwrap();
-      return;
+    try {
+        // ================= SIGNUP =================
+        if (isSignup) {
+            await dispatch(signupUser(form)).unwrap();
+            return;
+        }
+
+        // ================= LOGIN =================
+        const result = await dispatch(loginUser(form)).unwrap();
+
+        const payload = result?.data ?? result;
+
+        console.log("Login response:", payload);
+
+        if (!payload?.success || !payload?.user) {
+            throw new Error(payload?.msg || "Login failed.");
+        }
+
+        const teams = payload.teams || [];
+
+        console.log("Logged-in user:", payload.user);
+        console.log("User teams:", teams);
+
+        // ==========================================
+        // 1. CHECK ORGANIZATION OWNER FIRST
+        // ==========================================
+
+        const orgResponse = await getMyOrganizations();
+
+        console.log("My Organizations Response:", orgResponse);
+
+        const organizations =
+            orgResponse?.organizations ||
+            orgResponse?.data?.organizations ||
+            [];
+
+        console.log("User Organizations:", organizations);
+
+        const ownedOrganization = organizations.find((org) => {
+            const role =
+                org.organizationRole ||
+                org.role ||
+                org.membership?.role;
+
+            return role?.toLowerCase() === "owner";
+        });
+
+        if (ownedOrganization) {
+            const organizationId =
+            ownedOrganization._id||
+                ownedOrganization.organizationId?._id ||
+                ownedOrganization.organizationId;
+
+            if (!organizationId) {
+                throw new Error("Owner organization ID is missing.");
+            }
+
+            console.log("Organization Owner detected");
+
+            navigate("/owner/overview", {
+                replace: true,
+                state: {
+                    organizationId,
+                    organization: ownedOrganization,
+                    organizationRole: "owner",
+                },
+            });
+
+            return;
+        }
+
+        // ==========================================
+        // 2. CHECK TEAM LEADER / MEMBER
+        // ==========================================
+
+        if (teams.length === 0) {
+            navigate("/", { replace: true });
+            return;
+        }
+
+        const selectedTeam = teams[0];
+
+        const teamId =
+            selectedTeam.teamId?._id ||
+            selectedTeam.teamId ||
+            selectedTeam._id;
+
+        const organizationId =
+            typeof selectedTeam.organizationId === "object"
+                ? selectedTeam.organizationId?._id
+                : selectedTeam.organizationId;
+
+        const role = selectedTeam.role?.toLowerCase();
+
+        console.log("Selected Team:", selectedTeam);
+        console.log("Team ID:", teamId);
+        console.log("Organization ID:", organizationId);
+        console.log("Team Role:", role);
+
+        if (!teamId || !organizationId || !role) {
+            throw new Error(
+                "Team or organization information is incomplete."
+            );
+        }
+
+        const navigationState = {
+            organizationId,
+            teamId,
+            team: selectedTeam,
+            teamRole: role,
+        };
+
+        // ==========================================
+        // 3. ROLE-BASED NAVIGATION
+        // ==========================================
+
+        if (role === "leader") {
+            navigate("/leader/overview", {
+                replace: true,
+                state: navigationState,
+            });
+        } else if (role === "member") {
+            navigate("/member/overview", {
+                replace: true,
+                state: navigationState,
+            });
+        } else {
+            throw new Error(`Unsupported team role: ${role}`);
+        }
+
+    } catch (error) {
+        console.error("Authentication failed:", error);
+
+        const errorMessage =
+            (typeof error === "string" && error) ||
+            error?.message ||
+            error?.msg ||
+            error?.response?.data?.msg ||
+            error?.response?.data?.message ||
+            "Something went wrong.";
+
+        setErrors((prev) => ({
+            ...prev,
+            submit: errorMessage,
+        }));
     }
-
-    // ================= LOGIN =================
-    const result = await dispatch(loginUser(form)).unwrap();
-
-    const payload = result?.data ?? result;
-
-    console.log("Login response:", payload);
-
-    if (!payload?.success || !payload?.user) {
-      throw new Error(payload?.msg || "Login failed.");
-    }
-
-    const teams = payload.teams || [];
-
-    console.log("Logged-in user:", payload.user);
-    console.log("User role:", payload.user.role);
-    console.log("User teams:", teams);
-
-    if (teams.length === 0) {
-      navigate("/", { replace: true });
-      return;
-    }
-
-    // Select first team
-    const selectedTeam = teams[0];
-
-    const teamId =
-      selectedTeam.teamId?._id ||
-      selectedTeam.teamId ||
-      selectedTeam._id;
-
-    const organizationId =
-      typeof selectedTeam.organizationId === "object"
-        ? selectedTeam.organizationId?._id
-        : selectedTeam.organizationId;
-
-    const role = selectedTeam.role;
-
-    console.log("Selected team:", selectedTeam);
-    console.log("Team ID:", teamId);
-    console.log("Organization ID:", organizationId);
-    console.log("Team role:", role);
-
-    if (!teamId || !organizationId || !role) {
-      throw new Error(
-        "Team or organization information is incomplete."
-      );
-    }
-
-    // ================= ROLE-BASED NAVIGATION =================
-
-    const navigationState = {
-      organizationId,
-      teamId,
-      team: selectedTeam,
-      role,
-    };
-
-    if (role === "leader") {
-      navigate("/leader/overview", {
-        replace: true,
-        state: navigationState,
-      });
-    } else if (role === "member") {
-      navigate("/member/overview", {
-        replace: true,
-        state: navigationState,
-      });
-    } else {
-      throw new Error(`Unsupported team role: ${role}`);
-    }
-
-  } catch (error) {
-    console.error("Authentication failed:", error);
-
-    const errorMessage =
-      (typeof error === "string" && error) ||
-      error?.message ||
-      error?.msg ||
-      error?.response?.data?.msg ||
-      error?.response?.data?.message ||
-      "Something went wrong.";
-
-    setErrors((prev) => ({
-      ...prev,
-      submit: errorMessage,
-    }));
-  }
 };
+
 
 
   // Determine whether Redux is showing a success message.

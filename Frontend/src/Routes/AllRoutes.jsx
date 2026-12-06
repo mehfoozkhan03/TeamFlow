@@ -5,8 +5,10 @@ import { Route, Routes, Navigate } from "react-router-dom";
 import { Layout } from "../Components/Layout";
 import { PrivateRoute } from "../Components/PrivateRoute";
 import { PublicRoute } from "../Components/PublicRoute";
+
 import { MemberLayout } from "../Components/Member/MemberLayout";
 import LeaderLayout from "../Components/leader/LeaderLayout";
+import OwnerLayout from "../Components/Owner/OwnerLayout";
 
 // Public Pages
 import { Home } from "../Pages/Home";
@@ -22,7 +24,23 @@ import { Signup } from "../Pages/Signup";
 import TeamOnboarding from "../Components/Team/TeamOnboarding";
 import OrganizationDashboard from "../Pages/OrganizationDashboard";
 
-// Member Dashboard
+// ================= OWNER DASHBOARD PAGES =================
+
+import { Overview as OwnerOverview } from "../Components/Owner/Pages/Overview";
+import { Projects as OwnerProjects } from "../Components/Owner/Pages/Projects";
+
+import { Tasks as OwnerTasks } from "../Components/Owner/Pages/Tasks";
+import { Teams as OwnerTeams } from "../Components/Owner/Pages/Teams";
+import { Members as OwnerMembers } from "../Components/Owner/Pages/Members";
+import { Reports as OwnerReports } from "../Components/Owner/Pages/Reports";
+import { Activity as OwnerActivity } from "../Components/Owner/Pages/Activity";
+import { Notifications as OwnerNotifications } from "../Components/Owner/Pages/Notifications";
+import { Billing as OwnerBilling } from "../Components/Owner/Pages/Billing";
+import { Permissions as OwnerPermissions } from "../Components/Owner/Pages/Permissions";
+import { Settings as OwnerSettings } from "../Components/Owner/Pages/Settings";
+
+// ================= MEMBER DASHBOARD PAGES =================
+
 import { MemberDashboard } from "../Components/Member/pages/Overview";
 import { MyTasks } from "../Components/Member/pages/MyTasks";
 import { Projects as MemberProjects } from "../Components/Member/pages/Project";
@@ -32,19 +50,20 @@ import { Notification } from "../Components/Member/pages/Notification";
 import { MyProfile } from "../Components/Member/pages/MyProfile";
 import { Settings as MemberSettings } from "../Components/Member/pages/Settings";
 
-// Leader Dashboard
+// ================= LEADER DASHBOARD PAGES =================
+
 import Overview from "../Components/leader/pages/Overview";
 import Setting from "../Components/leader/pages/Settings";
 import Tasks from "../Components/leader/pages/Tasks";
 import TeamMembers from "../Components/leader/pages/TeamMembers";
 import Projects from "../Components/leader/pages/Projects";
-import ProjectDetails from "../Components/leader/pages/ProjectDetails";
 import LeaderActivity from "../Components/leader/pages/Activity";
 import ReportAnalytics from "../Components/leader/pages/Report&Analytics";
 
 export const AllRoutes = () => {
   return (
     <Routes>
+
       {/* ================= PUBLIC ROUTES ================= */}
 
       <Route element={<PublicRoute />}>
@@ -57,7 +76,8 @@ export const AllRoutes = () => {
       {/* ================= PROTECTED ROUTES ================= */}
 
       <Route element={<PrivateRoute />}>
-        {/* MAIN APPLICATION */}
+
+        {/* ================= MAIN APPLICATION ================= */}
 
         <Route element={<Layout />}>
           <Route path="/" element={<Home />} />
@@ -66,14 +86,22 @@ export const AllRoutes = () => {
           <Route path="/settings" element={<Settings />} />
           <Route path="/profile" element={<Profile />} />
 
-          {/* ORGANIZATION ROUTES */}
+          {/* ================= ORGANIZATION ROUTES ================= */}
+
+          <Route
+            path="/org"
+            element={<Navigate to="/owner/overview" replace />}
+          />
 
           <Route
             path="/org/:orgId"
             element={<OrganizationDashboard />}
           />
 
-          {/* TEAM ONBOARDING */}
+          <Route
+            path="/org/:orgId/overview"
+            element={<OrganizationDashboard />}
+          />
 
           <Route
             path="/org/:orgId/team-onboarding"
@@ -81,9 +109,49 @@ export const AllRoutes = () => {
           />
         </Route>
 
+        {/* ================= OWNER DASHBOARD ================= */}
+
+        <Route path="/owner" element={<OwnerLayout />}>
+
+          <Route
+            index
+            element={<Navigate to="overview" replace />}
+          />
+
+          <Route path="overview" element={<OwnerOverview />} />
+
+          <Route path="projects" element={<OwnerProjects />} />
+
+          <Route path="tasks" element={<OwnerTasks />} />
+
+          <Route path="teams" element={<OwnerTeams />} />
+
+          <Route path="members" element={<OwnerMembers />} />
+
+          <Route path="reports" element={<OwnerReports />} />
+
+          <Route path="activity" element={<OwnerActivity />} />
+
+          <Route
+            path="notifications"
+            element={<OwnerNotifications />}
+          />
+
+          <Route path="billing" element={<OwnerBilling />} />
+
+          <Route
+            path="permissions"
+            element={<OwnerPermissions />}
+          />
+
+          <Route path="settings" element={<OwnerSettings />} />
+
+        </Route>
+
         {/* ================= MEMBER DASHBOARD ================= */}
 
         <Route path="/member" element={<MemberLayout />}>
+
           <Route
             index
             element={<Navigate to="overview" replace />}
@@ -92,23 +160,18 @@ export const AllRoutes = () => {
           <Route path="overview" element={<MemberDashboard />} />
           <Route path="tasks" element={<MyTasks />} />
           <Route path="projects" element={<MemberProjects />} />
-
-          {/* Optional Project Details */}
-          {/* <Route
-            path="projects/:projectId"
-            element={<ProjectDetails />}
-          /> */}
-
           <Route path="team" element={<TeamMember />} />
           <Route path="activity" element={<MemberActivity />} />
           <Route path="notifications" element={<Notification />} />
           <Route path="profile" element={<MyProfile />} />
           <Route path="settings" element={<MemberSettings />} />
+
         </Route>
 
         {/* ================= LEADER DASHBOARD ================= */}
 
         <Route path="/leader" element={<LeaderLayout />}>
+
           <Route
             index
             element={<Navigate to="overview" replace />}
@@ -117,23 +180,19 @@ export const AllRoutes = () => {
           <Route path="overview" element={<Overview />} />
           <Route path="tasks" element={<Tasks />} />
           <Route path="projects" element={<Projects />} />
-
-          {/* Optional Project Details */}
-          {/* <Route
-            path="projects/:projectId"
-            element={<ProjectDetails />}
-          /> */}
-
           <Route path="team-members" element={<TeamMembers />} />
           <Route path="activity" element={<LeaderActivity />} />
           <Route path="report-analytics" element={<ReportAnalytics />} />
           <Route path="settings" element={<Setting />} />
+
         </Route>
+
       </Route>
 
       {/* ================= UNKNOWN ROUTES ================= */}
 
       <Route path="*" element={<ErrorPage />} />
+
     </Routes>
   );
 };

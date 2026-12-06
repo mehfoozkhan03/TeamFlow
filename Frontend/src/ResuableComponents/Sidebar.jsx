@@ -20,10 +20,10 @@ export const Sidebar = ({
   role = "member",
   teamName = "Nova Studio",
   organizationName = "My Organization",
+  organizationId,
   organizations = [],
   user = {},
 }) => {
-  const { orgId, teamId } = useParams();
   const navigate = useNavigate();
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -37,10 +37,10 @@ export const Sidebar = ({
   // ================= USER DETAILS =================
 
   const fullName =
-    user.name ||
-    user.fullName ||
-    user.username ||
-    user.email ||
+    user?.name ||
+    user?.fullName ||
+    user?.username ||
+    user?.email ||
     "Team Member";
 
   const initials = fullName
@@ -71,16 +71,15 @@ export const Sidebar = ({
   const getOrganizationName = (item) => {
     const organization = getOrganization(item);
 
-    return (
-      organization?.name ||
-      "Unnamed Organization"
-    );
+    return organization?.name || "Unnamed Organization";
   };
 
   // ================= CURRENT ORGANIZATION =================
 
+  const activeOrgId = String(organizationId || orgId || "");
+
   const currentOrganization = organizations.find(
-    (item) => getOrganizationId(item) === String(orgId)
+    (item) => getOrganizationId(item) === activeOrgId
   );
 
   const currentOrganizationName = currentOrganization
@@ -103,30 +102,40 @@ export const Sidebar = ({
 
     setDropdownOpen(false);
 
-    if (selectedOrgId === String(orgId)) return;
+    if (selectedOrgId === activeOrgId) return;
+
+    if (isOwner) {
+      navigate("/owner/overview", {
+        replace: true,
+        state: {
+          organizationId: selectedOrgId,
+          organization: getOrganization(item),
+          organizationRole: "owner",
+        },
+      });
+
+      return;
+    }
 
     navigate(`/org/${selectedOrgId}`);
   };
 
   // ================= NAVIGATION PATH =================
 
-  
-const getNavPath = (item) => {
-  // Team Leader navigation
-  if (isLeader) {
+  const getNavPath = (item) => {
+    // Organization Owner
+    if (isOwner) {
+      return `/owner/${item.path}`;
+    }
+
+    // Team Leader
+    if (isLeader) {
+      return `${config.basePath}/${item.path}`;
+    }
+
+    // Team Member
     return `${config.basePath}/${item.path}`;
-  }
-
-  // Organization Owner navigation
-  if (isOwner) {
-    return orgId
-      ? `/org/${orgId}/${item.path}`
-      : "/org";
-  }
-
-  // Team Member navigation
-  return `${config.basePath}/${item.path}`;
-};
+  };
 
   // ================= UI =================
 
@@ -215,7 +224,7 @@ const getNavPath = (item) => {
 
                 if (!id) return null;
 
-                const isSelected = id === String(orgId);
+                const isSelected = id === activeOrgId;
 
                 return (
                   <button
@@ -370,3 +379,5 @@ const getNavPath = (item) => {
     </aside>
   );
 };
+
+export default Sidebar;

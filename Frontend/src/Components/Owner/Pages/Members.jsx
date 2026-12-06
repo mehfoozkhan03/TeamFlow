@@ -1,6 +1,6 @@
 
 import { useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useOutletContext } from "react-router-dom";
 
 import {
   Search,
@@ -19,7 +19,7 @@ import {
 } from "../../../Services/OwnerServices";
 
 export const Members = () => {
-  const { orgId } = useParams();
+  const { organizationId } = useOutletContext();
 
   const [members, setMembers] = useState([]);
   const [search, setSearch] = useState("");
@@ -35,7 +35,7 @@ export const Members = () => {
       setLoading(true);
       setError("");
 
-      const response = await getOwnerMembers(orgId);
+      const response = await getOwnerMembers(organizationId);
 
       console.log("Members API Response:", response);
 
@@ -60,10 +60,10 @@ export const Members = () => {
   // ================= INITIAL FETCH =================
 
   useEffect(() => {
-    if (orgId) {
+    if (organizationId) {
       fetchMembers();
     }
-  }, [orgId]);
+  }, [organizationId]);
 
   // ================= SEARCH MEMBERS =================
 
@@ -120,7 +120,7 @@ export const Members = () => {
       setSuccess("");
 
       const response = await removeOwnerMember(
-        orgId,
+        organizationId,
         member._id
       );
 

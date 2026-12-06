@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useOutletContext } from "react-router-dom";
 import {
   ShieldCheck,
   Crown,
@@ -45,7 +45,7 @@ const roles = [
 ];
 
 export const Permissions = () => {
-  const { orgId } = useParams();
+ const { organizationId } = useOutletContext();
 
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -56,7 +56,7 @@ export const Permissions = () => {
       setLoading(true);
       setError("");
 
-      const response = await getOwnerMembers(orgId);
+      const response = await getOwnerMembers(organizationId);
 
       setMembers(response?.data || []);
     } catch (err) {
@@ -70,8 +70,8 @@ export const Permissions = () => {
   };
 
   useEffect(() => {
-    if (orgId) fetchMembers();
-  }, [orgId]);
+    if (organizationId) fetchMembers();
+  }, [organizationId]);
 
   const getRoleCount = (role) => {
     return members.filter(

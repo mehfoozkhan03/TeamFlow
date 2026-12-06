@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useOutletContext } from "react-router-dom";
 import {
   BarChart3,
   TrendingUp,
@@ -20,7 +20,7 @@ import {
 } from "../../../Services/OwnerServices";
 
 export const Reports = () => {
-  const { orgId } = useParams();
+  const { organizationId } = useOutletContext();
 
   const [projects, setProjects] = useState([]);
   const [tasks, setTasks] = useState([]);
@@ -37,9 +37,9 @@ export const Reports = () => {
 
       const [projectResponse, taskResponse, memberResponse] =
         await Promise.all([
-          getOwnerProjects(orgId),
-          getOwnerTasks(orgId),
-          getOwnerMembers(orgId),
+          getOwnerProjects(organizationId),
+          getOwnerTasks(organizationId),
+          getOwnerMembers(organizationId),
         ]);
 
       setProjects(projectResponse?.data || []);
@@ -56,10 +56,10 @@ export const Reports = () => {
   };
 
   useEffect(() => {
-    if (orgId) {
+    if (organizationId) {
       fetchReports();
     }
-  }, [orgId]);
+  }, [organizationId]);
 
   // ================= STATISTICS =================
 

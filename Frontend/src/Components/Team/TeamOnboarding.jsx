@@ -14,7 +14,7 @@
     import JoinTeam from "./JoinTeam";
 
     const TeamOnboarding = () => {
-      const { orgId } = useParams();
+      const { organizationId } = useOutletContext();
       const navigate = useNavigate();
 
       const [activeModal, setActiveModal] = useState(null);

@@ -1,6 +1,6 @@
 
-import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 
 import {
   FolderKanban,
@@ -15,61 +15,152 @@ import {
 import PageHeader from "../Components/PageHeader";
 import StatCard from "../Components/StatCard";
 
-import { getOrganizationDashboard } from "../../../Services/OrganizationServices";
+import {
+  getOrganizationDashboard,
+} from "../../../Services/OrganizationServices";
+
+const initialDashboard = {
+  stats: {
+    totalProjects: 0,
+    totalMembers: 0,
+    totalTasks: 0,
+    completedTasks: 0,
+    productivity: 0,
+  },
+  activities: [],
+};
 
 export const Overview = () => {
-  const { orgId } = useParams();
+  const outletContext = useOutletContext();
 
-  const [dashboard, setDashboard] = useState({
-    stats: {
-      totalProjects: 0,
-      totalMembers: 0,
-      totalTasks: 0,
-      completedTasks: 0,
-      productivity: 0,
-    },
-    activities: [],
-  });
+  const organizationId = outletContext?.organizationId;
 
+  const [dashboard, setDashboard] = useState(initialDashboard);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const fetchDashboard = async () => {
-    if (!orgId) return;
+  console.log("OWNER OVERVIEW MOUNTED");
+  console.log("OWNER OUTLET CONTEXT:", outletContext);
+  console.log("ORGANIZATION ID:", organizationId);
+
+  const fetchDashboard = useCallback(async () => {
+    if (!organizationId) {
+      setError("Organization ID is missing.");
+      setLoading(false);
+      return;
+    }
 
     try {
       setLoading(true);
       setError("");
 
-      const response = await getOrganizationDashboard(orgId);
+      console.log("Fetching dashboard for:", organizationId);
 
-      const data = response?.data ?? response;
+      const response = await getOrganizationDashboard(organizationId);
+
+      console.log("Dashboard API Response:", response);
+
+      // Support common API response structures.
+      const data =
+        response?.dashboard ??
+        response?.data?.dashboard ??
+        response?.data ??
+        response;
+
+      const stats = data?.stats ?? {};
 
       setDashboard({
         stats: {
-          totalProjects: data?.stats?.totalProjects ?? 0,
-          totalMembers: data?.stats?.totalMembers ?? 0,
-          totalTasks: data?.stats?.totalTasks ?? 0,
-          completedTasks: data?.stats?.completedTasks ?? 0,
-          productivity: data?.stats?.productivity ?? 0,
+          totalProjects: stats.totalProjects ?? 0,
+          totalMembers: stats.totalMembers ?? 0,
+          totalTasks: stats.totalTasks ?? 0,
+          completedTasks: stats.completedTasks ?? 0,
+          productivity: stats.productivity ?? 0,
         },
-        activities: data?.activities ?? [],
+        activities: Array.isArray(data?.activities)
+          ? data.activities
+          : [],
       });
     } catch (err) {
-      console.error("Dashboard error:", err);
+      console.error("Dashboard API Error:", err);
 
       setError(
         err?.response?.data?.message ||
+        err?.response?.data?.msg ||
+        err?.message ||
         "Unable to load organization dashboard."
       );
     } finally {
       setLoading(false);
     }
-  };
+  }, [organizationId]);
 
   useEffect(() => {
-    fetchDashboard();
-  }, [orgId]);
+    let active = true;
+
+    const loadDashboard = async () => {
+      if (!organizationId) {
+        setError("Organization ID is missing.");
+        setLoading(false);
+        return;
+      }
+
+      try {
+        setLoading(true);
+        setError("");
+
+        console.log("OVERVIEW USE EFFECT RUNNING:", organizationId);
+
+        const response = await getOrganizationDashboard(organizationId);
+
+        console.log("Dashboard API Response:", response);
+
+        if (!active) return;
+
+        const data =
+          response?.dashboard ??
+          response?.data?.dashboard ??
+          response?.data ??
+          response;
+
+        const stats = data?.stats ?? {};
+
+        setDashboard({
+          stats: {
+            totalProjects: stats.totalProjects ?? 0,
+            totalMembers: stats.totalMembers ?? 0,
+            totalTasks: stats.totalTasks ?? 0,
+            completedTasks: stats.completedTasks ?? 0,
+            productivity: stats.productivity ?? 0,
+          },
+          activities: Array.isArray(data?.activities)
+            ? data.activities
+            : [],
+        });
+      } catch (err) {
+        console.error("Dashboard API Error:", err);
+
+        if (active) {
+          setError(
+            err?.response?.data?.message ||
+            err?.response?.data?.msg ||
+            err?.message ||
+            "Unable to load organization dashboard."
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadDashboard();
+
+    return () => {
+      active = false;
+    };
+  }, [organizationId]);
 
   const stats = [
     {
@@ -103,7 +194,9 @@ export const Overview = () => {
 
     const timestamp = new Date(date);
 
-    if (Number.isNaN(timestamp.getTime())) return "Recently";
+    if (Number.isNaN(timestamp.getTime())) {
+      return "Recently";
+    }
 
     return timestamp.toLocaleString("en-IN", {
       dateStyle: "medium",
@@ -160,7 +253,7 @@ export const Overview = () => {
             <button
               onClick={fetchDashboard}
               disabled={loading}
-              className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-50"
+              className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 disabled:opacity-50"
               title="Refresh dashboard"
             >
               <RefreshCw

@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useOutletContext } from "react-router-dom";
 import {
   Activity as ActivityIcon,
   FolderKanban,
@@ -16,7 +16,7 @@ import PageHeader from "../Components/PageHeader";
 import { getOwnerActivities } from "../../../Services/OwnerServices";
 
 export const Activity = () => {
-  const { orgId } = useParams();
+  const { organizationId } = useOutletContext();
 
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -28,7 +28,7 @@ export const Activity = () => {
       setLoading(true);
       setError("");
 
-      const response = await getOwnerActivities(orgId);
+      const response = await getOwnerActivities(organizationId);
 
       setActivities(response?.data || []);
     } catch (error) {
@@ -43,10 +43,10 @@ export const Activity = () => {
 
   // Fetch activities when organization ID changes
   useEffect(() => {
-    if (orgId) {
+    if (organizationId) {
       fetchActivities();
     }
-  }, [orgId]);
+  }, [organizationId]);
 
   // Select icon based on activity type
   const getActivityIcon = (activity) => {

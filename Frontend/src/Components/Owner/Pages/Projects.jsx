@@ -1,6 +1,7 @@
 
 import { useEffect, useMemo, useState, useCallback } from "react";
-import { useParams } from "react-router-dom";
+import { useOutletContext } from "react-router-dom";
+
 import {
   Search,
   MoreHorizontal,
@@ -19,8 +20,9 @@ import {
 } from "../../../Services/OwnerServices";
 
 export const Projects = () => {
-  const { orgId } = useParams();
-
+  console.log("PROJECTS COMPONENT MOUNTED");
+  const { organizationId } = useOutletContext();
+console.log("PROJECTS ORGANIZATION ID:", organizationId);
   const [projects, setProjects] = useState([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -31,46 +33,106 @@ export const Projects = () => {
 
   // Fetch organization projects
   const fetchProjects = useCallback(async () => {
+    console.log("FETCH PROJECTS STARTED");
+console.log("Organization ID:", organizationId);
+
+const response = await getOwnerProjects(organizationId);
+
+console.log("PROJECTS API RESPONSE:", response);
+    if (!organizationId) {
+      setError("Organization ID is missing.");
+      setProjects([]);
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       setError("");
 
-      const response = await getOwnerProjects(orgId);
+      console.log("Fetching projects for organization:", organizationId);
 
-      setProjects(
-        response?.data?.projects ||
-        response?.data ||
-        response?.projects ||
-        []
-      );
-    } catch (error) {
+      const response = await getOwnerProjects(organizationId);
+
+      console.log("Owner Projects API Response:", response);
+
+      const projectList = Array.isArray(response)
+        ? response
+        : Array.isArray(response?.projects)
+          ? response.projects
+          : Array.isArray(response?.data?.projects)
+            ? response.data.projects
+            : Array.isArray(response?.data)
+              ? response.data
+              : [];
+
+      setProjects(projectList);
+    } catch (err) {
+      console.error("Fetch Projects Error:", err);
+
       setError(
-        error.response?.data?.message ||
-        "Unable to fetch projects"
+        err?.response?.data?.message ||
+        err?.response?.data?.msg ||
+        err?.message ||
+        "Unable to fetch projects."
       );
+
+      setProjects([]);
     } finally {
       setLoading(false);
     }
-  }, [orgId]);
+  }, [organizationId]);
 
   // Fetch projects when organization changes
   useEffect(() => {
-    if (orgId) {
-      fetchProjects();
-    }
-  }, [orgId, fetchProjects]);
+  console.log("PROJECTS COMPONENT MOUNTED");
+  console.log("Outlet Context:", useOutletContext);
+  console.log("Organization ID:", organizationId);
+
+  if (!organizationId) {
+    console.error("Organization ID is missing!");
+
+    setError("Organization ID is missing.");
+    setLoading(false);
+    return;
+  }
+
+  fetchProjects();
+}, [organizationId, fetchProjects]);
 
   // Create project
   const handleCreateProject = async (projectData) => {
+    if (!organizationId) {
+      throw new Error("Organization ID is missing.");
+    }
+
     try {
       setCreating(true);
+      setError("");
 
-      await createOwnerProject(orgId, projectData);
+      console.log("Creating project for organization:", organizationId);
+
+      const response = await createOwnerProject(
+        organizationId,
+        projectData
+      );
+
+      console.log("Create Project Response:", response);
+
+      setIsModalOpen(false);
 
       await fetchProjects();
+    } catch (err) {
+      console.error("Create Project Error:", err);
 
-    } catch (error) {
-      throw error;
+      setError(
+        err?.response?.data?.message ||
+        err?.response?.data?.msg ||
+        err?.message ||
+        "Unable to create project."
+      );
+
+      throw err;
     } finally {
       setCreating(false);
     }
@@ -78,8 +140,12 @@ export const Projects = () => {
 
   // Search projects
   const filteredProjects = useMemo(() => {
+    const searchValue = search.toLowerCase().trim();
+
+    if (!searchValue) return projects;
+
     return projects.filter((project) =>
-      project.name?.toLowerCase().includes(search.toLowerCase())
+      project.name?.toLowerCase().includes(searchValue)
     );
   }, [projects, search]);
 
@@ -89,7 +155,9 @@ export const Projects = () => {
       return Math.min(100, Math.max(0, project.progress));
     }
 
-    const tasks = project.tasks || [];
+    const tasks = Array.isArray(project.tasks)
+      ? project.tasks
+      : [];
 
     if (!tasks.length) return 0;
 
@@ -102,7 +170,6 @@ export const Projects = () => {
 
   return (
     <div>
-
       {/* Page Header */}
       <PageHeader
         title="Projects"
@@ -121,7 +188,6 @@ export const Projects = () => {
 
       {/* Search and Refresh */}
       <div className="mb-5 flex items-center justify-between gap-3">
-
         <div className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 sm:max-w-sm">
           <Search size={18} className="text-slate-400" />
 
@@ -144,14 +210,20 @@ export const Projects = () => {
             className={loading ? "animate-spin" : ""}
           />
         </button>
-
       </div>
 
       {/* Error */}
       {error && (
-        <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">
-          {error}
-        </p>
+        <div className="mb-4 flex items-center justify-between rounded-lg bg-red-50 p-3 text-sm text-red-600">
+          <span>{error}</span>
+
+          <button
+            onClick={fetchProjects}
+            className="font-semibold underline"
+          >
+            Retry
+          </button>
+        </div>
       )}
 
       {/* Projects Table */}
@@ -177,9 +249,11 @@ export const Projects = () => {
               colSpan={6}
               className="px-5 py-8 text-center text-slate-500"
             >
-              {search
-                ? "No matching projects found."
-                : "No projects found."}
+              {error
+                ? "Unable to display projects."
+                : search
+                  ? "No matching projects found."
+                  : "No projects found."}
             </td>
           </tr>
         ) : (
@@ -188,7 +262,6 @@ export const Projects = () => {
 
             return (
               <tr key={project._id}>
-
                 <td className="px-5 py-4 text-sm font-semibold text-slate-800">
                   {project.name}
                 </td>
@@ -203,12 +276,10 @@ export const Projects = () => {
 
                 <td className="px-5 py-4">
                   <div className="flex items-center gap-2">
-                    <div className="h-2 w-24 rounded-full bg-slate-100">
+                    <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-100">
                       <div
                         className="h-2 rounded-full bg-purple-600"
-                        style={{
-                          width: `${progress}%`,
-                        }}
+                        style={{ width: `${progress}%` }}
                       />
                     </div>
 
@@ -229,13 +300,11 @@ export const Projects = () => {
                     <MoreHorizontal size={20} />
                   </button>
                 </td>
-
               </tr>
             );
           })
         )}
       </TableWrapper>
-
     </div>
   );
 };
