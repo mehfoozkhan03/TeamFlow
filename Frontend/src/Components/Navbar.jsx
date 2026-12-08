@@ -121,7 +121,10 @@ export const Navbar = () => {
     }`;
 
   return (
-    <header className="theme-navbar sticky top-0 z-50 w-full border-b backdrop-blur-md">
+    <header className={`sticky top-0 z-50 w-full border-b backdrop-blur-md ${  theme === "dark"
+      ? "border-slate-700 bg-slate-950/95"
+      : "border-gray-200 bg-white/95"
+        }`}>
       <nav className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
 
         {/* Logo */}
@@ -188,7 +191,7 @@ export const Navbar = () => {
             <>
               <Link
                 to="/login"
-                className="theme-nav-link rounded-xl px-4 py-2.5 font-medium transition hover:bg-gray-100"
+                className="theme-nav-link rounded-xl px-4 py-2.5 font-medium transition"
               >
                 Login
               </Link>

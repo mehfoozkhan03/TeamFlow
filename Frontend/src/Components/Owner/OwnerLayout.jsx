@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
 
@@ -10,68 +10,87 @@ import { getMyOrganizations } from "../../Services/OrganizationServices";
 
 const OwnerLayout = () => {
   const location = useLocation();
+
   const user = useSelector((state) => state.user.user);
 
   const passedOrganizationId = location.state?.organizationId;
 
+  // States
   const [organizations, setOrganizations] = useState([]);
   const [organization, setOrganization] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    let isMounted = true;
+  // Normalize organization response
+  const normalizeOrganizations = (orgList) => {
+    return orgList
+      .map((item) => {
+        const org = item.organization || item.org || item;
 
-    const fetchOrganizations = async () => {
+        const id =
+          org?._id ||
+          item.organizationId?._id ||
+          item.organizationId ||
+          item.orgId;
+
+        if (!id) return null;
+
+        const role =
+          item.membership?.role ||
+          item.member?.role ||
+          item.organizationMember?.role ||
+          item.role ||
+          org.role ||
+          "";
+
+        return {
+          ...org,
+          _id: String(id),
+          role: String(role).toLowerCase(),
+        };
+      })
+      .filter(Boolean);
+  };
+
+  // Fetch organizations
+  const fetchOrganizations = useCallback(
+    async (preferredId = null) => {
       try {
-        setLoading(true);
         setError("");
 
         const response = await getMyOrganizations();
 
-        console.log("Organizations API Response:", response);
+        console.log("My Organizations Response:", response);
 
-        const orgList = Array.isArray(response?.organizations)
-          ? response.organizations
-          : Array.isArray(response?.data?.organizations)
-            ? response.data.organizations
-            : [];
+        // Handle different API response structures
+        const orgList =
+          response?.organizations ||
+          response?.data?.organizations ||
+          response?.data?.data?.organizations ||
+          [];
 
-        const normalizedOrganizations = orgList
-          .map((item) => {
-            const org = item.organization || item.org || item;
+        if (!Array.isArray(orgList)) {
+          throw new Error("Invalid organizations API response.");
+        }
 
-            const organizationId =
-              org?._id ||
-              item.organizationId?._id ||
-              item.organizationId ||
-              item.orgId;
+        const normalizedOrganizations =
+          normalizeOrganizations(orgList);
 
-            if (!organizationId) return null;
+        console.log(
+          "Normalized Organizations:",
+          normalizedOrganizations
+        );
 
-            const role =
-              item.membership?.role ||
-              item.member?.role ||
-              item.organizationMember?.role ||
-              item.role ||
-              org.role ||
-              "";
-
-            return {
-              ...org,
-              _id: String(organizationId),
-              role: String(role).toLowerCase(),
-            };
-          })
-          .filter(Boolean);
-
-        if (!isMounted) return;
-
-        console.log("Normalized Organizations:", normalizedOrganizations);
-
+        // Update sidebar organization list
         setOrganizations(normalizedOrganizations);
 
+        // Select preferred organization
         const selectedOrg =
+          normalizedOrganizations.find(
+            (org) =>
+              preferredId &&
+              org._id === String(preferredId)
+          ) ||
           normalizedOrganizations.find(
             (org) =>
               passedOrganizationId &&
@@ -79,40 +98,44 @@ const OwnerLayout = () => {
           ) ||
           normalizedOrganizations.find(
             (org) => org.role === "owner"
-          );
+          ) ||
+          normalizedOrganizations[0];
 
         console.log("Selected Organization:", selectedOrg);
 
-        if (!selectedOrg) {
-          setError("No organization with owner access was found.");
-          setOrganization(null);
-        } else {
+        if (selectedOrg) {
           setOrganization(selectedOrg);
+        } else {
+          setOrganization(null);
+          setError("No organizations found.");
         }
-      } catch (error) {
-        console.error("Organization fetch error:", error);
 
-        if (isMounted) {
-          setError(
-            error.response?.data?.message ||
-            error.message ||
-            "Unable to load organizations."
-          );
-        }
+        return normalizedOrganizations;
+
+      } catch (err) {
+        console.error("Fetch Organizations Error:", err);
+
+        setError(
+          err?.response?.data?.message ||
+          err?.response?.data?.msg ||
+          err?.message ||
+          "Unable to load organizations."
+        );
+
+        return [];
       } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
+        setLoading(false);
       }
-    };
+    },
+    [passedOrganizationId]
+  );
 
+  // Initial organization fetch
+  useEffect(() => {
     fetchOrganizations();
+  }, [fetchOrganizations]);
 
-    return () => {
-      isMounted = false;
-    };
-  }, [passedOrganizationId]);
-
+  // Owner name
   const ownerName =
     user?.name ||
     user?.fullName ||
@@ -120,49 +143,95 @@ const OwnerLayout = () => {
     user?.email ||
     "Organization Owner";
 
+  // Initial loading
   if (loading) {
-    return <div className="p-6">Loading organization...</div>;
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-950">
+        <div className="text-center">
+          <div className="mx-auto mb-3 h-9 w-9 animate-spin rounded-full border-4 border-purple-500 border-t-transparent" />
+
+          <p className="text-sm text-slate-400">
+            Loading organization...
+          </p>
+        </div>
+      </div>
+    );
   }
 
+  // No organization found
   if (!organization) {
     return (
-      <div className="p-6">
-        <h2 className="text-xl font-semibold text-red-600">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-950 p-6">
+
+        <h2 className="text-xl font-semibold text-white">
           Organization not found
         </h2>
-        <p className="mt-2 text-sm text-slate-500">{error}</p>
+
+        <p className="mt-2 text-center text-sm text-slate-400">
+          {error}
+        </p>
+
+        <button
+          type="button"
+          onClick={() => {
+            setLoading(true);
+            fetchOrganizations();
+          }}
+          className="mt-5 rounded-xl bg-purple-600 px-5 py-3 text-sm font-semibold text-white hover:bg-purple-700"
+        >
+          Retry
+        </button>
+
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="flex min-h-screen bg-slate-950">
+
+      {/* Sidebar */}
       <Sidebar
         role="owner"
         organizationId={organization._id}
         organizationName={organization.name}
         organizations={organizations}
-        user={{ ...user, name: ownerName }}
+        user={{
+          ...user,
+          name: ownerName,
+        }}
+        onOrganizationsRefresh={fetchOrganizations}
       />
 
+      {/* Main Content */}
       <div className="min-w-0 flex-1">
+
+        {/* Topbar */}
         <Topbar
           role="owner"
           orgId={organization._id}
           teamName={organization.name}
+          organizationName={organization.name}
           organization={organization}
-          user={{ ...user, name: ownerName }}
+          user={{
+            ...user,
+            name: ownerName,
+          }}
         />
 
-        <main className="p-6">
+        {/* Dashboard Pages */}
+        <main className="min-w-0 p-6">
+
           <Outlet
             context={{
               organization,
               organizationId: organization._id,
               organizations,
-      }}
-/>
+              refreshOrganizations: fetchOrganizations,
+            }}
+          />
+
         </main>
+
       </div>
     </div>
   );

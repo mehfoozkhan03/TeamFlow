@@ -188,7 +188,7 @@ const InviteMembersModal = ({
           </div>
 
           {/* Footer */}
-          <div className="flex justify-end gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
+          <div className="flex justify-end gap-3 border-t border-slate-100  px-6 py-4">
             <button
               type="button"
               onClick={handleClose}

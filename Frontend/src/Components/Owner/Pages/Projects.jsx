@@ -195,7 +195,7 @@ console.log("PROJECTS API RESPONSE:", response);
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search projects..."
-            className="w-full text-sm outline-none"
+            className="w-full min-w-0 appearance-none border-0 !bg-transparent p-0 text-sm text-white shadow-none outline-none placeholder:text-slate-400 focus:!bg-transparent focus:ring-0"
           />
         </div>
 

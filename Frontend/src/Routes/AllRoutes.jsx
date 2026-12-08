@@ -60,6 +60,8 @@ import Projects from "../Components/leader/pages/Projects";
 import LeaderActivity from "../Components/leader/pages/Activity";
 import ReportAnalytics from "../Components/leader/pages/Report&Analytics";
 
+import CreateTeamModal from "../Components/Modals/CreateTeamModal";
+
 export const AllRoutes = () => {
   return (
     <Routes>
@@ -107,7 +109,12 @@ export const AllRoutes = () => {
             path="/org/:orgId/team-onboarding"
             element={<TeamOnboarding />}
           />
-        </Route>
+
+          <Route
+            path="/org/:orgId/teams/create"
+            element={<CreateTeamModal />}
+            />
+            </Route>
 
         {/* ================= OWNER DASHBOARD ================= */}
 

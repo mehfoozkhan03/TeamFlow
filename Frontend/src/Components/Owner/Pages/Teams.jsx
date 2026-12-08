@@ -15,6 +15,8 @@ import {
 
 import PageHeader from "../Components/PageHeader";
 import { getOrganizationTeams } from "../../../Services/TeamServices";
+import CreateTeamModal from "../../../Components/Modals/CreateTeamModal";
+
 
 export const Teams = () => {
   const { organizationId } = useOutletContext();
@@ -23,7 +25,7 @@ export const Teams = () => {
   const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-
+  const [createTeamOpen, setCreateTeamOpen] = useState(false);
   const [activeMenu, setActiveMenu] = useState(null);
   const [selectedTeam, setSelectedTeam] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -58,8 +60,8 @@ export const Teams = () => {
 
   // Create team navigation
   const handleCreateTeam = () => {
-    navigate(`/org/${organizationId}/teams/create`);
-  };
+  setCreateTeamOpen(true);
+};
 
   // Open invitation code
   const handleViewCode = (team) => {
@@ -158,7 +160,7 @@ export const Teams = () => {
                   )}
                 </div>
               </div>
-
+                    
               {/* Team name */}
               <h2 className="mt-5 font-bold text-slate-900">
                 {team.teamName}
@@ -208,6 +210,15 @@ export const Teams = () => {
           ))}
         </div>
       )}
+        <CreateTeamModal
+      isOpen={createTeamOpen}
+      onClose={() => setCreateTeamOpen(false)}
+      organizationId={organizationId}
+      onSuccess={async (team) => {
+        console.log("Team created:", team);
+        await fetchTeams();
+      }}
+    />
 
       {/* Invitation Code Modal */}
       {selectedTeam && (
