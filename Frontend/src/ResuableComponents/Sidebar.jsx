@@ -76,7 +76,7 @@ export const Sidebar = ({
 
   // ================= CURRENT ORGANIZATION =================
 
-  const activeOrgId = String(organizationId || orgId || "");
+  const activeOrgId = String(organizationId || organizationId  || "");
 
   const currentOrganization = organizations.find(
     (item) => getOrganizationId(item) === activeOrgId

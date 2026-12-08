@@ -1,6 +1,6 @@
 
     import { useState } from "react";
-    import { useNavigate, useParams } from "react-router-dom";
+    import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 
     import {
       ArrowRight,
@@ -14,7 +14,7 @@
     import JoinTeam from "./JoinTeam";
 
     const TeamOnboarding = () => {
-      const { organizationId } = useOutletContext();
+      const { organizationId } = useParams();
       const navigate = useNavigate();
 
       const [activeModal, setActiveModal] = useState(null);
@@ -34,7 +34,7 @@
       navigate("/leader/overview", {
         replace: true,
         state: {
-          organizationId: orgId,
+          organizationId: organizationId,
           teamId: team?._id || team?.team?._id,
           team,
           role: "leader",
@@ -51,7 +51,7 @@
       navigate("/member/overview", {
         replace: true,
         state: {
-          organizationId: orgId,
+          organizationId: organizationId,
           teamId: team?._id || team?.team?._id,
           team,
           role: "member",
@@ -173,7 +173,7 @@
           {/* Create Team Modal */}
           {activeModal === "create" && (
             <CreateTeam
-              orgId={orgId}
+              organizationId={organizationId}
               onClose={closeModal}
               onSuccess={handleCreateSuccess}
             />
@@ -182,7 +182,7 @@
           {/* Join Team Modal */}
           {activeModal === "join" && (
             <JoinTeam
-              orgId={orgId}
+              organizationId={organizationId}
               onClose={closeModal}
               onSuccess={handleJoinSuccess}
             />
