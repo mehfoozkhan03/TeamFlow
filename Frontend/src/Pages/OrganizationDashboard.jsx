@@ -13,7 +13,7 @@ import {
 import { getOrganizationById } from "../Services/OrganizationServices";
 
 const OrganizationDashboard = () => {
-  const { organizationId } = useOutletContext();
+  const { organizationId } = useParams();
   const navigate = useNavigate();
 
   const [organization, setOrganization] = useState(null);
@@ -27,7 +27,7 @@ useEffect(() => {
             setLoading(true);
             setError("");
 
-            const response = await getOrganizationById(orgId);
+            const response = await getOrganizationById(organizationId);
 
             console.log("Organization API response:", response);
 
@@ -62,10 +62,10 @@ useEffect(() => {
         }
     };
 
-    if (orgId) {
+    if (organizationId) {
         fetchOrganization();
     }
-}, [orgId]);
+}, [organizationId]);
 
   const copyOrganizationCode = async () => {
     try {
@@ -146,7 +146,7 @@ useEffect(() => {
 
           <button
             onClick={() =>
-              navigate(`/org/${orgId}/team-onboarding`)
+              navigate(`/org/${organizationId}/team-onboarding`)
             }
             className="mt-7 flex items-center gap-2 rounded-xl bg-purple-600 px-6 py-3 text-sm font-bold hover:bg-purple-700"
           >
