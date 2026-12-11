@@ -5,51 +5,67 @@ import { useSelector } from "react-redux";
 
 import { Sidebar } from "../../ResuableComponents/Sidebar";
 import { Topbar } from "../../ResuableComponents/Topbar";
-
 import { getMyOrganizations } from "../../Services/OrganizationServices";
+
+// Storage key
+const STORAGE_KEY = "ownerSelectedOrganizationId";
+
+// Normalize organization response
+const normalizeOrganizations = (orgList = []) => {
+  return orgList
+    .map((item) => {
+      const org = item?.organization || item?.org || item;
+
+      const id =
+        org?._id ||
+        item?.organizationId?._id ||
+        item?.organizationId ||
+        item?.orgId;
+
+      if (!id) return null;
+
+      const role =
+        item?.membership?.role ||
+        item?.member?.role ||
+        item?.organizationMember?.role ||
+        item?.role ||
+        org?.role ||
+        "";
+
+      return {
+        ...org,
+        _id: String(id),
+        role: String(role).toLowerCase(),
+      };
+    })
+    .filter(Boolean);
+};
 
 const OwnerLayout = () => {
   const location = useLocation();
 
   const user = useSelector((state) => state.user.user);
 
+  // Organization passed from another page
   const passedOrganizationId = location.state?.organizationId;
 
   // States
   const [organizations, setOrganizations] = useState([]);
   const [organization, setOrganization] = useState(null);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Normalize organization response
-  const normalizeOrganizations = (orgList) => {
-    return orgList
-      .map((item) => {
-        const org = item.organization || item.org || item;
+  // Get saved organization ID
+  const getSavedOrganizationId = () => {
+    return localStorage.getItem(STORAGE_KEY);
+  };
 
-        const id =
-          org?._id ||
-          item.organizationId?._id ||
-          item.organizationId ||
-          item.orgId;
-
-        if (!id) return null;
-
-        const role =
-          item.membership?.role ||
-          item.member?.role ||
-          item.organizationMember?.role ||
-          item.role ||
-          org.role ||
-          "";
-
-        return {
-          ...org,
-          _id: String(id),
-          role: String(role).toLowerCase(),
-        };
-      })
-      .filter(Boolean);
+  // Save organization ID
+  const saveOrganizationId = (id) => {
+    if (id) {
+      localStorage.setItem(STORAGE_KEY, String(id));
+    }
   };
 
   // Fetch organizations
@@ -60,9 +76,9 @@ const OwnerLayout = () => {
 
         const response = await getMyOrganizations();
 
-        console.log("My Organizations Response:", response);
+        console.log("MY ORGANIZATIONS RESPONSE:", response);
 
-        // Handle different API response structures
+        // Handle API response
         const orgList =
           response?.organizations ||
           response?.data?.organizations ||
@@ -73,47 +89,65 @@ const OwnerLayout = () => {
           throw new Error("Invalid organizations API response.");
         }
 
+        // Normalize organizations
         const normalizedOrganizations =
           normalizeOrganizations(orgList);
 
         console.log(
-          "Normalized Organizations:",
+          "NORMALIZED ORGANIZATIONS:",
           normalizedOrganizations
         );
 
-        // Update sidebar organization list
         setOrganizations(normalizedOrganizations);
 
-        // Select preferred organization
+        // Organization selection priority:
+        // 1. Explicitly requested organization (creation/switch)
+        // 2. Previously saved organization
+        // 3. Organization passed through navigation state
+        // 4. First owner organization
+        // 5. First available organization
+
+        const savedId = getSavedOrganizationId();
+
+        const desiredId =
+          preferredId ||
+          savedId ||
+          passedOrganizationId;
+
         const selectedOrg =
           normalizedOrganizations.find(
-            (org) =>
-              preferredId &&
-              org._id === String(preferredId)
-          ) ||
-          normalizedOrganizations.find(
-            (org) =>
-              passedOrganizationId &&
-              org._id === String(passedOrganizationId)
+            (org) => org._id === String(desiredId)
           ) ||
           normalizedOrganizations.find(
             (org) => org.role === "owner"
           ) ||
           normalizedOrganizations[0];
 
-        console.log("Selected Organization:", selectedOrg);
+        console.log("SELECTED ORGANIZATION:", selectedOrg);
 
         if (selectedOrg) {
           setOrganization(selectedOrg);
+
+          // Persist selected organization
+          saveOrganizationId(selectedOrg._id);
+
+          console.log(
+            "ACTIVE ORGANIZATION ID:",
+            selectedOrg._id
+          );
         } else {
           setOrganization(null);
+          localStorage.removeItem(STORAGE_KEY);
           setError("No organizations found.");
         }
 
         return normalizedOrganizations;
 
       } catch (err) {
-        console.error("Fetch Organizations Error:", err);
+        console.error(
+          "FETCH ORGANIZATIONS ERROR:",
+          err
+        );
 
         setError(
           err?.response?.data?.message ||
@@ -123,6 +157,7 @@ const OwnerLayout = () => {
         );
 
         return [];
+
       } finally {
         setLoading(false);
       }
@@ -135,6 +170,45 @@ const OwnerLayout = () => {
     fetchOrganizations();
   }, [fetchOrganizations]);
 
+  // Switch organization
+  const handleOrganizationChange = useCallback(
+    (orgId) => {
+      const selected = organizations.find(
+        (org) => org._id === String(orgId)
+      );
+
+      if (!selected) {
+        console.error("Organization not found:", orgId);
+        return;
+      }
+
+      // Update React state
+      setOrganization(selected);
+
+      // Persist selected organization
+      saveOrganizationId(selected._id);
+
+      console.log(
+        "SWITCHED ORGANIZATION:",
+        selected.name,
+        selected._id
+      );
+    },
+    [organizations]
+  );
+
+  // Refresh organizations and optionally select a new one
+  const handleOrganizationsRefresh = useCallback(
+    async (preferredId = null) => {
+      if (preferredId) {
+        saveOrganizationId(preferredId);
+      }
+
+      return await fetchOrganizations(preferredId);
+    },
+    [fetchOrganizations]
+  );
+
   // Owner name
   const ownerName =
     user?.name ||
@@ -143,7 +217,7 @@ const OwnerLayout = () => {
     user?.email ||
     "Organization Owner";
 
-  // Initial loading
+  // Loading screen
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-950">
@@ -199,7 +273,8 @@ const OwnerLayout = () => {
           ...user,
           name: ownerName,
         }}
-        onOrganizationsRefresh={fetchOrganizations}
+        onOrganizationChange={handleOrganizationChange}
+        onOrganizationsRefresh={handleOrganizationsRefresh}
       />
 
       {/* Main Content */}
@@ -226,12 +301,12 @@ const OwnerLayout = () => {
               organization,
               organizationId: organization._id,
               organizations,
-              refreshOrganizations: fetchOrganizations,
+              refreshOrganizations: handleOrganizationsRefresh,
+              switchOrganization: handleOrganizationChange,
             }}
           />
 
         </main>
-
       </div>
     </div>
   );

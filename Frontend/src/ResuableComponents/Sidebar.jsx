@@ -22,6 +22,7 @@ export const Sidebar = ({
   organizations = [],
   user = {},
   onOrganizationsRefresh,
+  onOrganizationChange,
 }) => {
   const navigate = useNavigate();
 
@@ -88,29 +89,21 @@ export const Sidebar = ({
 
   // Switch organization
   const handleOrganizationSwitch = (item) => {
-    const selectedOrgId = getOrganizationId(item);
+  const selectedOrgId = getOrganizationId(item);
 
-    if (!selectedOrgId) return;
+  if (!selectedOrgId) return;
 
-    setDropdownOpen(false);
+  setDropdownOpen(false);
 
-    if (selectedOrgId === activeOrgId) return;
+  if (selectedOrgId === activeOrgId) return;
 
-    if (isOwner) {
-      navigate("/owner/overview", {
-        replace: true,
-        state: {
-          organizationId: selectedOrgId,
-          organization: getOrganization(item),
-          organizationRole: "owner",
-        },
-      });
+  if (isOwner) {
+    onOrganizationChange?.(selectedOrgId);
+    return;
+  }
 
-      return;
-    }
-
-    navigate(`/org/${selectedOrgId}`);
-  };
+  navigate(`/org/${selectedOrgId}`);
+};
 
   // Navigation paths
   const getNavPath = (item) => {
