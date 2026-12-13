@@ -14,22 +14,24 @@ import {
 
 import { ApiCall } from "../../../Api/ApiCall";
 
+// Activity Icon
 const ActivityIcon = ({ type }) => {
   const icons = {
-    task: <ClipboardList size={17} />,
-    project: <FolderKanban size={17} />,
-    member: <Users size={17} />,
-    completed: <CheckCircle size={17} />,
-    default: <Clock size={17} />,
+    task: <ClipboardList size={16} />,
+    project: <FolderKanban size={16} />,
+    member: <Users size={16} />,
+    completed: <CheckCircle size={16} />,
+    default: <Clock size={16} />,
   };
 
   return (
-    <div className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-4 border-white bg-purple-50 text-violet-600">
+    <div className="relative z-10 flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border-4 border-white bg-purple-50 text-violet-600">
       {icons[type] || icons.default}
     </div>
   );
 };
 
+// Group Activities By Date
 const getGroup = (date) => {
   const activityDate = new Date(date);
 
@@ -47,6 +49,7 @@ const getGroup = (date) => {
   return "Earlier";
 };
 
+// Format Activity Time
 const formatTime = (date) => {
   const activityDate = new Date(date);
 
@@ -69,6 +72,7 @@ const formatTime = (date) => {
   });
 };
 
+// Get Activity Type
 const getActivityType = (activity) => {
   const action = activity.action?.toLowerCase() || "";
 
@@ -82,8 +86,9 @@ const getActivityType = (activity) => {
   return activity.entityType || "default";
 };
 
+// Leader Activity Component
 const LeaderActivity = () => {
-  // orgId comes from LeaderLayout's Outlet context.
+  // Organization ID from LeaderLayout
   const outletData = useOutletContext() || {};
   const { orgId } = outletData;
 
@@ -93,6 +98,7 @@ const LeaderActivity = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // Fetch Activities
   const fetchActivities = async () => {
     if (!orgId) {
       setActivities([]);
@@ -139,10 +145,12 @@ const LeaderActivity = () => {
     }
   };
 
+  // Load Activities
   useEffect(() => {
     fetchActivities();
   }, [orgId]);
 
+  // Filter Activities
   const filteredActivities = useMemo(() => {
     return activities.filter((activity) => {
       if (filter === "All activity") return true;
@@ -154,6 +162,7 @@ const LeaderActivity = () => {
     });
   }, [activities, filter]);
 
+  // Group Activities
   const groupedActivities = useMemo(() => {
     const groups = ["Today", "Yesterday", "Earlier"];
 
@@ -166,34 +175,41 @@ const LeaderActivity = () => {
   }, [filteredActivities]);
 
   return (
-    <div className="min-h-full bg-[#f8f9fc]">
-      <main className="p-5 md:p-7">
+    <div className="min-h-full w-full overflow-x-hidden bg-[#f8f9fc]">
+      <main className="w-full p-4 sm:p-5 md:p-6 lg:p-7">
+
         {/* Header */}
-        <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <h1 className="text-2xl font-semibold text-gray-900">
+        <div className="mb-6 flex flex-col gap-4 sm:mb-7 sm:flex-row sm:items-center sm:justify-between">
+
+          <div className="min-w-0">
+            <h1 className="text-xl font-semibold text-gray-900 sm:text-2xl">
               Activity
             </h1>
 
-            <p className="mt-2 text-xs text-gray-500">
+            <p className="mt-2 text-xs leading-relaxed text-gray-500 sm:text-sm">
               A chronological history of work happening in your organization.
             </p>
           </div>
 
           {/* Filter */}
-          <div className="relative">
+          <div className="relative w-full sm:w-auto sm:shrink-0">
+
             <button
               type="button"
               onClick={() => setShowFilter((prev) => !prev)}
-              className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+              className="flex w-full items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-xs font-medium text-gray-700 transition hover:bg-gray-50 sm:w-auto sm:justify-center"
             >
-              <Filter size={14} />
-              {filter}
+              <span className="flex items-center gap-2">
+                <Filter size={14} />
+                {filter}
+              </span>
+
               <span className="text-gray-400">⌄</span>
             </button>
 
             {showFilter && (
-              <div className="absolute right-0 top-12 z-30 w-44 rounded-lg border border-gray-200 bg-white py-2 shadow-lg">
+              <div className="absolute right-0 top-12 z-30 w-full min-w-44 rounded-lg border border-gray-200 bg-white py-2 shadow-lg sm:w-44">
+
                 {["All activity", "Tasks", "Projects", "Members"].map(
                   (item) => (
                     <button
@@ -203,7 +219,7 @@ const LeaderActivity = () => {
                         setFilter(item);
                         setShowFilter(false);
                       }}
-                      className={`w-full px-4 py-2.5 text-left text-xs hover:bg-purple-50 ${
+                      className={`w-full px-4 py-3 text-left text-xs transition hover:bg-purple-50 ${
                         filter === item
                           ? "bg-purple-50 font-semibold text-violet-600"
                           : "text-gray-600"
@@ -213,39 +229,48 @@ const LeaderActivity = () => {
                     </button>
                   )
                 )}
+
               </div>
             )}
           </div>
         </div>
 
-        {/* Timeline */}
-        <div className="rounded-xl border border-gray-200 bg-white p-5 md:p-7">
+        {/* Activity Timeline */}
+        <div className="w-full rounded-xl border border-gray-200 bg-white p-4 sm:p-5 md:p-7">
+
+          {/* Loading */}
           {loading && (
             <div className="py-16 text-center text-sm text-gray-500">
               Loading activities...
             </div>
           )}
 
+          {/* Error */}
           {!loading && error && (
             <div className="py-12 text-center">
+
               <AlertCircle
                 className="mx-auto mb-3 text-red-500"
                 size={28}
               />
 
-              <p className="text-sm text-red-500">{error}</p>
+              <p className="wrap-break-word text-sm text-red-500">
+                {error}
+              </p>
 
               <button
                 type="button"
                 onClick={fetchActivities}
-                className="mt-4 inline-flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-700"
+                className="mt-4 inline-flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-xs font-medium text-white transition hover:bg-violet-700"
               >
                 <RefreshCw size={14} />
                 Try Again
               </button>
+
             </div>
           )}
 
+          {/* Activities */}
           {!loading &&
             !error &&
             groupedActivities.map(({ name, activities: groupActivities }) => {
@@ -253,57 +278,74 @@ const LeaderActivity = () => {
 
               return (
                 <div key={name} className="mb-6 last:mb-0">
+
+                  {/* Group Heading */}
                   <h3 className="mb-4 text-[10px] font-bold uppercase tracking-wider text-gray-400">
                     {name}
                   </h3>
 
                   <div className="relative">
-                    <div className="absolute bottom-0 left-[17px] top-4 w-px bg-gray-200" />
 
+                    {/* Timeline Line */}
+                    <div className="absolute bottom-0 left-4 top-4 w-px bg-gray-200" />
+
+                    {/* Activity Items */}
                     {groupActivities.map((activity) => {
                       const type = getActivityType(activity);
 
                       return (
                         <div
                           key={activity._id}
-                          className="relative flex items-start gap-4 pb-8 last:pb-2"
+                          className="relative flex items-start gap-3 pb-7 sm:gap-4 sm:pb-8 last:pb-2"
                         >
+
+                          {/* Icon */}
                           <ActivityIcon type={type} />
 
                           <div className="min-w-0 flex-1 pt-1">
-                            <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-                              <h4 className="text-xs font-semibold leading-relaxed text-gray-800">
+
+                            {/* Activity Title and Time */}
+                            <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+
+                              <h4 className="min-w-0 wrap-break-word text-xs font-semibold leading-relaxed text-gray-800 sm:text-sm">
                                 {activity.summary ||
                                   `${activity.actor?.name || "Someone"} performed ${
                                     activity.action || "an action"
                                   }`}
                               </h4>
 
-                              <span className="whitespace-nowrap text-[10px] text-gray-400">
+                              <span className="shrink-0 text-[10px] text-gray-400 sm:pt-0.5">
                                 {formatTime(activity.createdAt)}
                               </span>
+
                             </div>
 
-                            <p className="mt-2 text-[10px] text-gray-400">
+                            {/* Project or Task Name */}
+                            <p className="mt-2 wrap-break-word text-[10px] leading-relaxed text-gray-400 sm:text-xs">
                               {activity.project?.name ||
                                 activity.task?.title ||
                                 activity.entityType}
                             </p>
 
-                            <p className="mt-1 text-[10px] text-gray-400">
+                            {/* Activity User */}
+                            <p className="mt-1 wrap-break-word text-[10px] text-gray-400 sm:text-xs">
                               By {activity.actor?.name || "Unknown user"}
                             </p>
+
                           </div>
                         </div>
                       );
                     })}
+
                   </div>
                 </div>
               );
             })}
 
+          {/* Empty State */}
           {!loading && !error && filteredActivities.length === 0 && (
             <div className="py-16 text-center">
+
               <Clock
                 className="mx-auto mb-3 text-gray-300"
                 size={32}
@@ -316,8 +358,10 @@ const LeaderActivity = () => {
               <p className="mt-2 text-xs text-gray-400">
                 There are no activities in this category yet.
               </p>
+
             </div>
           )}
+
         </div>
       </main>
     </div>

@@ -1,7 +1,6 @@
 
 import React, { useEffect, useState } from "react";
-
-import { useOutletContext  } from "react-router-dom";
+import { useOutletContext } from "react-router-dom";
 import StatCard from "../Components/StatCard";
 
 import {
@@ -24,12 +23,11 @@ import {
   getLeaderDashboardStats,
 } from "../../../Services/LeaderServices";
 
-
-
 // ================= GETTING STARTED CARD =================
+
 const StepCard = ({ number, title, description, completed }) => (
   <div
-    className={`min-h-[120px] rounded-[22px] border p-5 ${
+    className={`min-h-30 rounded-[18px] sm:rounded-[22px] border p-4 sm:p-5 ${
       completed
         ? "border-emerald-200 bg-emerald-50/60"
         : "border-slate-200 bg-white"
@@ -50,10 +48,14 @@ const StepCard = ({ number, title, description, completed }) => (
         )}
       </div>
 
-      <h3 className="text-sm font-semibold text-slate-800">{title}</h3>
+      <h3 className="text-xs font-semibold leading-relaxed text-slate-800 sm:text-sm">
+        {title}
+      </h3>
     </div>
 
-    <p className="ml-9 mt-2 text-xs text-slate-400">{description}</p>
+    <p className="ml-9 mt-2 text-xs leading-relaxed text-slate-400">
+      {description}
+    </p>
 
     {!completed && (
       <button className="ml-9 mt-4 text-xs font-semibold text-purple-600 hover:text-purple-800">
@@ -80,8 +82,18 @@ const formatDate = (date) => {
 };
 
 // ================= LEADER DASHBOARD =================
+
 const Overview = () => {
-  const {orgId,teamId,organization: layoutOrganization,team,organizationName: layoutOrganizationName,teamName,leaderUser,} = useOutletContext();
+  const {
+    orgId,
+    teamId,
+    organization: layoutOrganization,
+    team,
+    organizationName: layoutOrganizationName,
+    teamName,
+    leaderUser,
+  } = useOutletContext();
+
   const [organization, setOrganization] = useState(null);
   const [dashboard, setDashboard] = useState(null);
 
@@ -91,76 +103,76 @@ const Overview = () => {
   const [mode, setMode] = useState("New team");
 
   // ================= FETCH DASHBOARD DATA =================
-  
-const fetchDashboard = async () => {
-  if (!orgId) {
-    setError("Organization ID is missing from the workspace context.");
-    setLoading(false);
-    return;
-  }
 
-  try {
-    setLoading(true);
-    setError("");
+  const fetchDashboard = async () => {
+    if (!orgId) {
+      setError("Organization ID is missing from the workspace context.");
+      setLoading(false);
+      return;
+    }
 
-    const [orgResponse, statsResponse] = await Promise.all([
-      getLeaderOrganization(orgId),
-      getLeaderDashboardStats(orgId),
-    ]);
+    try {
+      setLoading(true);
+      setError("");
 
-    console.log("Organization API:", orgResponse);
-    console.log("Dashboard API:", statsResponse);
+      const [orgResponse, statsResponse] = await Promise.all([
+        getLeaderOrganization(orgId),
+        getLeaderDashboardStats(orgId),
+      ]);
 
-    const orgData = unwrapResponse(orgResponse);
-    const dashboardResponse = unwrapResponse(statsResponse);
+      console.log("Organization API:", orgResponse);
+      console.log("Dashboard API:", statsResponse);
 
-    const dashboardData = dashboardResponse.data ?? dashboardResponse;
+      const orgData = unwrapResponse(orgResponse);
+      const dashboardResponse = unwrapResponse(statsResponse);
 
-    setOrganization(
-      orgData.organization ||
-      dashboardData.organization ||
-      orgData ||
-      layoutOrganization
-    );
+      const dashboardData = dashboardResponse.data ?? dashboardResponse;
 
-    setDashboard({
-      teamMembers: dashboardData.stats?.totalMembers ?? 0,
-      activeProjects: dashboardData.stats?.totalProjects ?? 0,
-      totalTasks: dashboardData.stats?.totalTasks ?? 0,
-      completedTasks: dashboardData.stats?.completedTasks ?? 0,
-      overdueTasks: dashboardData.stats?.overdueTasks ?? 0,
+      setOrganization(
+        orgData.organization ||
+          dashboardData.organization ||
+          orgData ||
+          layoutOrganization
+      );
 
-      productivity: dashboardData.stats?.productivity ?? 0,
-      activities: dashboardData.activities ?? [],
-      onboarding: dashboardData.onboarding ?? {},
-    });
+      setDashboard({
+        teamMembers: dashboardData.stats?.totalMembers ?? 0,
+        activeProjects: dashboardData.stats?.totalProjects ?? 0,
+        totalTasks: dashboardData.stats?.totalTasks ?? 0,
+        completedTasks: dashboardData.stats?.completedTasks ?? 0,
+        overdueTasks: dashboardData.stats?.overdueTasks ?? 0,
 
-  } catch (err) {
-    console.error("Leader Dashboard Error:", err);
+        productivity: dashboardData.stats?.productivity ?? 0,
+        activities: dashboardData.activities ?? [],
+        onboarding: dashboardData.onboarding ?? {},
+      });
+    } catch (err) {
+      console.error("Leader Dashboard Error:", err);
 
-    setError(
-      err.response?.data?.message ||
-      "Unable to load dashboard information."
-    );
-  } finally {
-    setLoading(false);
-  }
-};
+      setError(
+        err.response?.data?.message ||
+          "Unable to load dashboard information."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
-
-useEffect(() => {
-  fetchDashboard();
-}, [orgId]);
+  useEffect(() => {
+    fetchDashboard();
+  }, [orgId]);
 
   // ================= LOADING STATE =================
+
   if (loading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
+      <div className="flex min-h-[60vh] items-center justify-center px-4">
         <div className="text-center">
           <LoaderCircle
             size={35}
             className="mx-auto animate-spin text-purple-600"
           />
+
           <p className="mt-4 text-sm text-slate-500">
             Loading leader dashboard...
           </p>
@@ -170,16 +182,19 @@ useEffect(() => {
   }
 
   // ================= ERROR STATE =================
+
   if (error) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="text-center">
+      <div className="flex min-h-[60vh] items-center justify-center px-4">
+        <div className="w-full max-w-md text-center">
           <AlertCircle
             size={35}
             className="mx-auto text-red-500"
           />
 
-          <p className="mt-4 text-sm text-slate-700">{error}</p>
+          <p className="mt-4 wrap-break-word text-sm text-slate-700">
+            {error}
+          </p>
 
           <button
             onClick={fetchDashboard}
@@ -200,11 +215,11 @@ useEffect(() => {
   const completedTasks = dashboard?.completedTasks ?? 0;
   const overdueTasks = dashboard?.overdueTasks ?? 0;
 
- const organizationName =
-  organization?.name ||
-  organization?.organizationName ||
-  layoutOrganizationName ||
-  "Your Organization";
+  const organizationName =
+    organization?.name ||
+    organization?.organizationName ||
+    layoutOrganizationName ||
+    "Your Organization";
 
   const inviteCode =
     organization?.inviteCode ||
@@ -230,22 +245,19 @@ useEffect(() => {
       number: 2,
       title: "Invite team members",
       description: "Share your unique code.",
-      completed:
-        onboarding.membersInvited ?? teamMembers > 1,
+      completed: onboarding.membersInvited ?? teamMembers > 1,
     },
     {
       number: 3,
       title: "Create your first project",
       description: "Define goals and timelines.",
-      completed:
-        onboarding.projectCreated ?? activeProjects > 0,
+      completed: onboarding.projectCreated ?? activeProjects > 0,
     },
     {
       number: 4,
       title: "Assign tasks",
       description: "Give everyone clear ownership.",
-      completed:
-        onboarding.tasksAssigned ?? totalTasks > 0,
+      completed: onboarding.tasksAssigned ?? totalTasks > 0,
     },
   ];
 
@@ -300,34 +312,45 @@ useEffect(() => {
   // ================= UI =================
 
   return (
-    <div className="min-h-full w-full bg-[#F7F8FC]">
-      <main className="min-h-full overflow-y-auto">
-        <div className="min-h-full p-5 sm:p-6 lg:p-8">
+    <div className="min-h-full w-full overflow-x-hidden bg-[#F7F8FC]">
+      <main className="min-h-full w-full">
+
+        <div className="w-full p-4 sm:p-5 md:p-6 lg:p-8">
 
           {/* WELCOME SECTION */}
-          <section className="mb-8 flex flex-wrap items-center justify-between gap-6">
-            <div>
-              <p className="mb-5 text-[11px] font-bold tracking-[3px] text-purple-600">
+
+          <section className="mb-6 flex flex-col gap-5 sm:mb-8 lg:flex-row lg:items-center lg:justify-between">
+
+            <div className="min-w-0 flex-1">
+
+              <p className="mb-3 text-[10px] font-bold tracking-[2px] text-purple-600 sm:mb-5 sm:text-[11px] sm:tracking-[3px]">
                 ● TEAM LEADER WORKSPACE
               </p>
 
-              <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 lg:text-4xl">
+              <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-3xl lg:text-4xl">
                 Welcome to your team workspace!
               </h1>
 
-              <p className="mt-4 text-sm text-slate-500">
+              <p className="mt-3 max-w-2xl text-xs leading-relaxed text-slate-500 sm:mt-4 sm:text-sm">
                 Your team is ready. Invite your members, create projects
                 and start organizing your work.
               </p>
+
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex rounded-xl border border-slate-200 bg-white p-1">
+            {/* ACTION BUTTONS */}
+
+            <div className="flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center lg:w-auto lg:shrink-0">
+
+              {/* Mode Selector */}
+
+              <div className="flex w-full rounded-xl border border-slate-200 bg-white p-1 sm:w-auto">
+
                 {["New team", "With data"].map((item) => (
                   <button
                     key={item}
                     onClick={() => setMode(item)}
-                    className={`rounded-xl px-4 py-3 text-xs font-semibold transition ${
+                    className={`flex-1 rounded-xl px-3 py-3 text-xs font-semibold transition sm:flex-none sm:px-4 ${
                       mode === item
                         ? "bg-slate-900 text-white"
                         : "text-slate-500 hover:bg-slate-50"
@@ -336,100 +359,138 @@ useEffect(() => {
                     {item}
                   </button>
                 ))}
+
               </div>
 
-              <button
-                type="button"
-                className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50"
-              >
-                <UserPlus size={18} />
-                Invite Members
-              </button>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
 
-              <button
-                type="button"
-                className="flex items-center gap-2 rounded-xl bg-purple-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-purple-200 hover:bg-purple-700"
-              >
-                <Plus size={19} />
-                Create Project
-              </button>
+                <button
+                  type="button"
+                  className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 sm:px-5 sm:text-sm"
+                >
+                  <UserPlus size={17} />
+                  Invite Members
+                </button>
+
+                <button
+                  type="button"
+                  className="flex items-center justify-center gap-2 rounded-xl bg-purple-600 px-4 py-3 text-xs font-semibold text-white shadow-lg shadow-purple-200 transition hover:bg-purple-700 sm:px-5 sm:text-sm"
+                >
+                  <Plus size={18} />
+                  Create Project
+                </button>
+
+              </div>
             </div>
+
           </section>
 
           {/* WORKSPACE BANNER */}
-          <section className="mb-6 flex flex-wrap items-center justify-between gap-5 rounded-[22px] border border-purple-200 bg-purple-50 p-6">
-            <div className="flex items-center gap-5">
-              <div className="rounded-full bg-purple-600 p-4 text-white">
-                <Sparkles size={24} />
+
+          <section className="mb-6 flex flex-col gap-5 rounded-[18px] border border-purple-200 bg-purple-50 p-4 sm:rounded-[22px] sm:p-6 lg:flex-row lg:items-center lg:justify-between">
+
+            <div className="flex min-w-0 items-start gap-3 sm:gap-5">
+
+              <div className="shrink-0 rounded-full bg-purple-600 p-3 text-white sm:p-4">
+                <Sparkles size={21} className="sm:h-6 sm:w-6" />
               </div>
 
-              <div>
-                <div className="flex flex-wrap items-center gap-3">
-                  <h2 className="font-bold text-slate-900">
+              <div className="min-w-0 flex-1">
+
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+
+                  <h2 className="wrap-break-word text-sm font-bold leading-relaxed text-slate-900 sm:text-base">
                     {organizationName} is ready for its collaborators
                   </h2>
 
-                  <span className="rounded-full bg-purple-100 px-3 py-2 text-xs font-bold text-purple-700">
+                  <span className="rounded-full bg-purple-100 px-3 py-1.5 text-[10px] font-bold text-purple-700 sm:py-2 sm:text-xs">
                     Team Leader
                   </span>
+
                 </div>
 
-                <p className="mt-3 text-xs text-slate-500">
+                <p className="mt-2 wrap-break-word text-xs leading-relaxed text-slate-500 sm:mt-3">
+
                   Created {formatDate(createdAt)} · Invite your team
                   with code{" "}
+
                   <span className="font-bold text-purple-700">
                     {inviteCode}
                   </span>
+
                 </p>
+
               </div>
+
             </div>
 
             <button
               type="button"
-              className="flex items-center gap-3 rounded-xl bg-purple-600 px-6 py-4 text-sm font-semibold text-white shadow-lg shadow-purple-200 hover:bg-purple-700"
+              className="flex w-full items-center justify-center gap-3 rounded-xl bg-purple-600 px-5 py-3.5 text-xs font-semibold text-white shadow-lg shadow-purple-200 transition hover:bg-purple-700 sm:w-auto sm:px-6 sm:py-4 sm:text-sm"
             >
               Invite your first member
-              <ArrowRight size={19} />
+              <ArrowRight size={18} />
             </button>
+
           </section>
 
           {/* STATISTICS CARDS */}
-          <section className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+
+          <section className="mb-6 grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 sm:gap-4 xl:grid-cols-5">
+
             {stats.map((stat) => (
               <StatCard key={stat.title} {...stat} />
             ))}
+
           </section>
 
           {/* GETTING STARTED */}
-          <section className="rounded-[22px] border border-slate-200 bg-white p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-xl font-bold text-slate-900">
+
+          <section className="rounded-[18px] border border-slate-200 bg-white p-4 sm:rounded-[22px] sm:p-6">
+
+            {/* Heading */}
+
+            <div className="flex items-center justify-between gap-3">
+
+              <div className="min-w-0">
+
+                <h2 className="text-lg font-bold text-slate-900 sm:text-xl">
                   Getting started
                 </h2>
 
-                <p className="mt-2 text-sm text-slate-500">
+                <p className="mt-2 text-xs text-slate-500 sm:text-sm">
                   {completedSteps} of 4 steps complete
                 </p>
+
               </div>
 
-              <span className="text-xs font-bold text-purple-600">
+              <span className="shrink-0 text-xs font-bold text-purple-600 sm:text-sm">
                 {progress}%
               </span>
+
             </div>
 
+            {/* Progress Bar */}
+
             <div className="mb-6 mt-5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+
               <div
                 className="h-full rounded-full bg-purple-600 transition-all duration-500"
                 style={{ width: `${progress}%` }}
               />
+
             </div>
 
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+            {/* Steps Cards */}
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+
               {steps.map((step) => (
                 <StepCard key={step.number} {...step} />
               ))}
+
             </div>
+
           </section>
 
         </div>

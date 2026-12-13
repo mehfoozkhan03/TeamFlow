@@ -16,6 +16,7 @@ import {
   ListTodo,
   CheckCircle2,
   Clock3,
+  CalendarDays,
 } from "lucide-react";
 
 import StatCard from "../Components/StatCard.jsx";
@@ -142,8 +143,7 @@ const ProjectDetails = () => {
       const taskData = unwrap(taskResponse);
 
       const projectResult =
-        projectData?.project ||
-        projectData;
+        projectData?.project || projectData;
 
       const taskResult =
         taskData?.tasks ||
@@ -247,7 +247,7 @@ const ProjectDetails = () => {
 
   if (loading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
+      <div className="flex min-h-[60vh] items-center justify-center px-4">
         <div className="text-center">
           <LoaderCircle
             className="mx-auto animate-spin text-violet-600"
@@ -266,28 +266,28 @@ const ProjectDetails = () => {
 
   if (error) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="max-w-md text-center">
+      <div className="flex min-h-[60vh] items-center justify-center px-4">
+        <div className="w-full max-w-md text-center">
           <AlertCircle
             className="mx-auto text-red-500"
             size={35}
           />
 
-          <p className="mt-3 text-sm text-gray-600">
+          <p className="mt-3 wrap-break-word text-sm text-gray-600">
             {error}
           </p>
 
-          <div className="mt-5 flex justify-center gap-3">
+          <div className="mt-5 flex flex-col justify-center gap-3 min-[400px]:flex-row">
             <button
               onClick={handleBack}
-              className="rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+              className="rounded-lg border border-gray-200 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50"
             >
               Go Back
             </button>
 
             <button
               onClick={fetchProjectData}
-              className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-sm text-white hover:bg-violet-700"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm text-white hover:bg-violet-700"
             >
               <RefreshCw size={15} />
               Retry
@@ -305,74 +305,162 @@ const ProjectDetails = () => {
   const projectName = project.name || "Untitled Project";
   const projectLead = project.projectLead || project.leader;
 
+  // ================= REUSABLE TASK CONTENT =================
+
+  const renderTaskCard = (task) => {
+    const assigned = task.assignedTo;
+
+    const member = Array.isArray(assigned)
+      ? assigned[0]
+      : assigned;
+
+    const status = getStatus(task);
+    const priority = task.priority || "Medium";
+
+    return (
+      <div
+        key={task._id}
+        className="rounded-xl border border-gray-100 bg-white p-4 transition hover:border-purple-200 hover:bg-gray-50/50"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="wrap-break-word text-sm font-semibold text-gray-800">
+              {task.title || task.name || "Untitled Task"}
+            </h3>
+
+            <p className="mt-1 wrap-break-word text-xs text-gray-400">
+              {projectName}
+            </p>
+          </div>
+
+          <MoreHorizontal
+            size={19}
+            className="shrink-0 text-gray-400"
+          />
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <span
+            className={`rounded-md px-2.5 py-1 text-[10px] font-semibold ${
+              priorityStyles[priority] || priorityStyles.Medium
+            }`}
+          >
+            {priority}
+          </span>
+
+          <span
+            className={`rounded-md px-2.5 py-1 text-[10px] font-medium ${
+              statusStyles[status] || statusStyles["To Do"]
+            }`}
+          >
+            {status}
+          </span>
+        </div>
+
+        <div className="mt-4 flex flex-col gap-3 border-t border-gray-100 pt-3 min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between">
+
+          <div className="flex min-w-0 items-center gap-2">
+            <Avatar initials={getInitials(member)} />
+
+            <span className="truncate text-xs text-gray-600">
+              {getName(member)}
+            </span>
+          </div>
+
+          <div
+            className={`flex items-center gap-1.5 text-[11px] ${
+              status === "Overdue"
+                ? "text-red-500"
+                : "text-gray-400"
+            }`}
+          >
+            <CalendarDays size={13} />
+            {formatDate(task.dueDate)}
+          </div>
+
+        </div>
+      </div>
+    );
+  };
+
   // ================= UI =================
 
   return (
-    <div className="min-h-full bg-[#f8f9fc] text-gray-800">
-      <main className="overflow-x-hidden p-5 md:p-7">
+    <div className="min-h-full w-full overflow-x-hidden bg-[#f8f9fc] text-gray-800">
+
+      <main className="w-full p-4 sm:p-5 md:p-7">
 
         {/* BREADCRUMB */}
 
-        <div className="mb-7 flex flex-wrap items-center gap-2 text-sm text-gray-400">
+        <div className="mb-6 flex flex-wrap items-center gap-2 text-xs text-gray-400 sm:mb-7 sm:text-sm">
+
           <button
             onClick={handleBack}
-            className="hover:text-violet-600"
+            className="shrink-0 hover:text-violet-600"
           >
             Workspace
           </button>
 
           <span>/</span>
 
-          <span>
+          <span className="max-w-30 truncate sm:max-w-none">
             {project.organization?.name || "Organization"}
           </span>
 
           <span>/</span>
 
-          <span className="font-semibold text-gray-700">
+          <span className="max-w-35 truncate font-semibold text-gray-700 sm:max-w-none">
             {projectName}
           </span>
+
         </div>
 
         {/* PROJECT HEADER */}
 
-        <div className="mb-7 flex flex-col justify-between gap-5 md:flex-row md:items-center">
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-purple-100 text-xl font-bold text-purple-700">
+        <div className="mb-6 flex flex-col gap-5 sm:mb-7 xl:flex-row xl:items-center xl:justify-between">
+
+          <div className="flex min-w-0 items-start gap-3 sm:gap-4">
+
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-100 text-lg font-bold text-purple-700 sm:h-12 sm:w-12 sm:text-xl">
               {projectName.charAt(0).toUpperCase()}
             </div>
 
-            <div>
+            <div className="min-w-0">
+
               <p className="mb-1 text-[10px] font-bold tracking-widest text-purple-600">
                 PROJECT
               </p>
 
-              <h1 className="text-2xl font-semibold text-gray-900">
+              <h1 className="wrap-break-wordword text-xl font-semibold text-gray-900 sm:text-2xl">
                 {projectName}
               </h1>
 
-              <p className="mt-1 text-sm text-gray-500">
+              <p className="mt-1 wrap-break-word text-xs leading-relaxed text-gray-500 sm:text-sm">
                 {project.description ||
                   "No project description available."}
               </p>
+
             </div>
           </div>
 
-          <div className="flex gap-3">
+          <div className="grid w-full grid-cols-1 gap-2 min-[420px]:grid-cols-2 xl:w-auto">
+
             <button
               onClick={handleBack}
-              className="rounded-lg border border-gray-200 bg-white px-5 py-2.5 text-sm font-medium hover:bg-gray-50"
+              className="rounded-lg border border-gray-200 bg-white px-4 py-3 text-xs font-medium transition hover:bg-gray-50 sm:px-5 sm:text-sm"
             >
               Back to Projects
             </button>
 
             <button
               onClick={handleAddTask}
-              className="rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-violet-700"
+              className="rounded-lg bg-violet-600 px-4 py-3 text-xs font-medium text-white transition hover:bg-violet-700 sm:px-5 sm:text-sm"
             >
               + Add Task
             </button>
+
           </div>
+
         </div>
 
         {/* PROJECT INFORMATION */}
@@ -381,7 +469,7 @@ const ProjectDetails = () => {
 
           <InfoItem label="STATUS">
             <span className="flex items-center gap-2 font-semibold">
-              <span className="h-2 w-2 rounded-full bg-purple-500" />
+              <span className="h-2 w-2 shrink-0 rounded-full bg-purple-500" />
               {project.status || "Not started"}
             </span>
           </InfoItem>
@@ -399,10 +487,10 @@ const ProjectDetails = () => {
           </InfoItem>
 
           <InfoItem label="PROJECT LEAD">
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               <Avatar initials={getInitials(projectLead)} />
 
-              <span className="font-semibold">
+              <span className="truncate font-semibold">
                 {getName(projectLead)}
               </span>
             </div>
@@ -412,7 +500,7 @@ const ProjectDetails = () => {
 
         {/* TASK SUMMARY */}
 
-        <div className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mb-5 grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 xl:grid-cols-4 sm:gap-4">
 
           <StatCard
             variant="compact"
@@ -450,30 +538,50 @@ const ProjectDetails = () => {
 
         {/* MAIN CONTENT */}
 
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_260px]">
+        <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_260px]">
 
           {/* PROJECT TASKS */}
 
-          <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+          <div className="min-w-0 overflow-hidden rounded-xl border border-gray-200 bg-white">
 
-            <div className="flex items-center justify-between border-b border-gray-100 px-5 py-5">
-              <h2 className="font-semibold text-gray-900">
+            <div className="flex flex-col gap-3 border-b border-gray-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-5">
+
+              <h2 className="text-sm font-semibold text-gray-900 sm:text-base">
                 Project tasks ({tasks.length})
               </h2>
 
               <button
                 onClick={handleAddTask}
-                className="rounded-lg border border-gray-200 px-4 py-2 text-sm hover:bg-gray-50"
+                className="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-xs font-medium transition hover:bg-gray-50 sm:w-auto sm:text-sm"
               >
                 + Add Task
               </button>
+
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[750px] text-left">
+            {/* MOBILE AND TABLET TASK CARDS */}
+
+            <div className="space-y-3 p-3 lg:hidden sm:p-4">
+
+              {tasks.map((task) => renderTaskCard(task))}
+
+              {tasks.length === 0 && (
+                <div className="py-12 text-center text-sm text-gray-400">
+                  No tasks available for this project.
+                </div>
+              )}
+
+            </div>
+
+            {/* DESKTOP TASK TABLE */}
+
+            <div className="hidden overflow-x-auto lg:block">
+
+              <table className="w-full min-w-187.5 text-left">
 
                 <thead className="bg-gray-50/70">
                   <tr className="text-[11px] text-gray-400">
+
                     {[
                       "Task Name",
                       "Project",
@@ -490,10 +598,12 @@ const ProjectDetails = () => {
                         {heading}
                       </th>
                     ))}
+
                   </tr>
                 </thead>
 
                 <tbody>
+
                   {tasks.map((task) => {
                     const assigned = task.assignedTo;
 
@@ -509,7 +619,8 @@ const ProjectDetails = () => {
                         key={task._id}
                         className="border-t border-gray-100 transition hover:bg-gray-50/70"
                       >
-                        <td className="whitespace-nowrap px-3 py-5 text-xs font-semibold">
+
+                        <td className="max-w-45 wrap-break-word px-3 py-5 text-xs font-semibold">
                           {task.title || task.name}
                         </td>
 
@@ -519,19 +630,19 @@ const ProjectDetails = () => {
 
                         <td className="px-3 py-5">
                           <div className="flex items-center gap-2">
-                            <Avatar
-                              initials={getInitials(member)}
-                            />
 
-                            <span className="text-xs text-gray-600">
+                            <Avatar initials={getInitials(member)} />
+
+                            <span className="max-w-32.5 truncate text-xs text-gray-600">
                               {getName(member)}
                             </span>
+
                           </div>
                         </td>
 
                         <td className="px-3 py-5">
                           <span
-                            className={`rounded-md px-2 py-1 text-[10px] font-semibold ${
+                            className={`whitespace-nowrap rounded-md px-2 py-1 text-[10px] font-semibold ${
                               priorityStyles[priority] ||
                               priorityStyles.Medium
                             }`}
@@ -564,6 +675,7 @@ const ProjectDetails = () => {
                         <td className="px-3 py-5 text-gray-400">
                           <MoreHorizontal size={18} />
                         </td>
+
                       </tr>
                     );
                   })}
@@ -578,32 +690,36 @@ const ProjectDetails = () => {
                       </td>
                     </tr>
                   )}
-                </tbody>
 
+                </tbody>
               </table>
             </div>
+
           </div>
 
           {/* RIGHT SECTION */}
 
-          <div className="flex flex-col gap-5">
+          <div className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-1">
 
             {/* PROJECT PROGRESS */}
 
-            <div className="rounded-xl border border-gray-200 bg-white p-5">
+            <div className="rounded-xl border border-gray-200 bg-white p-4 sm:p-5">
 
               <h2 className="mb-6 text-sm font-semibold">
                 Project progress
               </h2>
 
               <div className="mb-5 flex justify-center">
+
                 <div
                   className="flex h-28 w-28 items-center justify-center rounded-full"
                   style={{
                     background: `conic-gradient(#7028e8 0% ${progress}%, #ede9f5 ${progress}% 100%)`,
                   }}
                 >
+
                   <div className="flex h-20 w-20 flex-col items-center justify-center rounded-full bg-white">
+
                     <span className="text-xl font-bold">
                       {progress}%
                     </span>
@@ -611,11 +727,14 @@ const ProjectDetails = () => {
                     <span className="text-[9px] text-gray-400">
                       completed
                     </span>
+
                   </div>
                 </div>
+
               </div>
 
               <div className="space-y-3 text-xs">
+
                 <ProgressLegend
                   color="bg-violet-600"
                   label="Completed"
@@ -639,18 +758,21 @@ const ProjectDetails = () => {
                   label="Overdue"
                   count={overdueTasks.length}
                 />
+
               </div>
+
             </div>
 
             {/* PROJECT MEMBERS */}
 
-            <div className="rounded-xl border border-gray-200 bg-white p-5">
+            <div className="rounded-xl border border-gray-200 bg-white p-4 sm:p-5">
 
               <h2 className="mb-5 text-sm font-semibold">
                 Project members
               </h2>
 
-              <div className="flex items-center">
+              <div className="flex flex-wrap items-center">
+
                 {members.slice(0, 6).map((member, index) => (
                   <div
                     key={member._id || index}
@@ -660,15 +782,19 @@ const ProjectDetails = () => {
                     {getInitials(member)}
                   </div>
                 ))}
+
               </div>
 
-              <p className="mt-3 text-[11px] text-gray-400">
+              <p className="mt-3 text-[11px] leading-relaxed text-gray-400">
                 {members.length} members assigned to this project.
               </p>
+
             </div>
 
           </div>
+
         </div>
+
       </main>
     </div>
   );
@@ -678,14 +804,16 @@ const ProjectDetails = () => {
 
 function InfoItem({ label, children }) {
   return (
-    <div className="border-b border-gray-100 px-5 py-5 sm:border-r">
+    <div className="min-w-0 border-b border-gray-100 px-4 py-4 last:border-b-0 sm:px-5 sm:py-5 sm:odd:border-r xl:border-b-0 xl:border-r xl:last:border-r-0">
+
       <p className="mb-3 text-[9px] font-medium text-gray-400">
         {label}
       </p>
 
-      <div className="text-xs text-gray-800">
+      <div className="min-w-0 wrap-break-word text-xs text-gray-800">
         {children}
       </div>
+
     </div>
   );
 }
@@ -700,15 +828,17 @@ function Avatar({ initials }) {
 
 function ProgressLegend({ color, label, count }) {
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex items-center justify-between gap-3">
+
       <div className="flex items-center gap-2 text-gray-500">
-        <span className={`h-2 w-2 rounded-full ${color}`} />
+        <span className={`h-2 w-2 shrink-0 rounded-full ${color}`} />
         {label}
       </div>
 
       <span className="font-semibold text-gray-700">
         {count}
       </span>
+
     </div>
   );
 }
