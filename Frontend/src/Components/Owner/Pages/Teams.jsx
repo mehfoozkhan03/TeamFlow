@@ -88,7 +88,7 @@ export const Teams = () => {
   };
 
   return (
-    <div>
+    <div className="py-3 px-4">
       <PageHeader
         title="Teams"
         description="Manage teams and their assigned leaders."

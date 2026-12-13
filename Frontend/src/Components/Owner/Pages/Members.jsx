@@ -149,7 +149,7 @@ export const Members = () => {
   // ================= UI =================
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 px-3 py-4">
       <PageHeader
         title="Organization Members"
         description="Manage organization members and their roles."

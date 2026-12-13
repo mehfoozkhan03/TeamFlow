@@ -130,7 +130,7 @@ export const Billing = () => {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 px-4 py-4">
       <PageHeader
         title="Subscription & Billing"
         description="Manage your organization subscription and plans."

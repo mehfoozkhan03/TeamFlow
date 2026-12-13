@@ -107,7 +107,7 @@ export const Activity = () => {
   };
 
   return (
-    <div>
+    <div className="px-4 py-4">
       <PageHeader
         title="Activity"
         description="Track important actions across your organization."

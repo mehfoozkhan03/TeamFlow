@@ -205,7 +205,7 @@ export const Overview = () => {
   };
 
   return (
-    <div>
+    <div className="py-4 px-4">
       <PageHeader
         title="Organization Overview"
         description="Monitor your organization performance and activities."

@@ -86,7 +86,7 @@ export const Permissions = () => {
   ).length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 px-4 py-4">
       <PageHeader
         title="Roles & Permissions"
         description="Review organization roles and access levels."

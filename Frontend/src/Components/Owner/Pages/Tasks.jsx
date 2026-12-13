@@ -119,7 +119,7 @@ export const Tasks = () => {
   };
 
   return (
-    <div>
+    <div className="py-4 px-4">
       <PageHeader
         title="Tasks"
         description="View and monitor tasks across your organization."

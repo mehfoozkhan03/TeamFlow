@@ -184,7 +184,7 @@ export const Notifications = () => {
   };
 
   return (
-    <div>
+    <div className="px-4 py-4">
       <PageHeader
         title="Notifications"
         description="Stay updated with organization notifications."
