@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from "react";
 import { useNavigate, useParams, useOutletContext } from "react-router-dom";
 import {
@@ -347,7 +346,7 @@ const isLeader = currentRole === "leader";
 
   if (!team) {
     return (
-      <div className="min-h-screen bg-[#f8f9fc] p-6">
+      <div className="min-h-screen bg-[#f8f9fc] p-3 sm:p-5 md:p-6">
         <p className="text-sm text-red-500">
           {error || "Team not found."}
         </p>
@@ -356,9 +355,9 @@ const isLeader = currentRole === "leader";
   }
 
   return (
-    <div className="min-h-screen bg-[#f8f9fc] p-5 md:p-7">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-gray-900">
+    <div className="min-h-screen w-full min-w-0 bg-[#f8f9fc] p-3 sm:p-5 lg:p-7">
+      <div className="mb-5 sm:mb-6">
+        <h1 className="text-xl sm:text-2xl font-semibold text-gray-900">
           Team Settings
         </h1>
         <p className="text-xs text-gray-500 mt-2">
@@ -368,7 +367,7 @@ const isLeader = currentRole === "leader";
 
       {(error || success) && (
         <div
-          className={`max-w-5xl mb-4 rounded-lg px-4 py-3 text-xs ${
+          className={`w-full max-w-5xl mb-4 rounded-lg px-3 sm:px-4 py-3 text-xs sm:text-sm ${
             error
               ? "bg-red-50 text-red-600 border border-red-100"
               : "bg-green-50 text-green-700 border border-green-100"
@@ -378,14 +377,14 @@ const isLeader = currentRole === "leader";
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-[180px_minmax(0,580px)] gap-5 max-w-5xl">
+      <div className="grid w-full min-w-0 grid-cols-1 lg:grid-cols-[180px_minmax(0,1fr)] gap-4 sm:gap-5 max-w-5xl">
         {/* Tabs */}
-        <aside className="flex md:flex-col gap-2 overflow-x-auto md:overflow-visible pb-2 md:pb-0 h-fit">
+        <aside className="flex w-full min-w-0 flex-nowrap gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0 h-fit">
           {tabs.map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`text-left text-xs px-3 py-3 rounded-lg whitespace-nowrap transition ${
+              className={`shrink-0 text-left text-xs sm:text-sm px-3 py-3 rounded-lg whitespace-nowrap transition ${
                 activeTab === tab
                   ? tab === "Danger zone"
                     ? "bg-red-50 text-red-600 font-semibold"
@@ -400,11 +399,11 @@ const isLeader = currentRole === "leader";
           ))}
         </aside>
 
-        <div className="min-w-0">
+        <div className="w-full min-w-0">
           {/* GENERAL */}
           {activeTab === "General" && (
             <div className="space-y-4">
-              <div className="bg-white border border-gray-200 rounded-xl p-5">
+              <div className="w-full min-w-0 bg-white border border-gray-200 rounded-xl p-4 sm:p-5">
                 <h2 className="text-sm font-semibold text-gray-800">
                   Team information
                 </h2>
@@ -413,7 +412,7 @@ const isLeader = currentRole === "leader";
                   Update your team's basic information.
                 </p>
 
-                <div className="flex items-center gap-3 mb-5">
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 mb-5">
                   <div className="w-12 h-12 rounded-xl bg-violet-600 text-white flex items-center justify-center text-lg font-bold">
                     {teamName?.charAt(0)?.toUpperCase() || "T"}
                   </div>
@@ -458,11 +457,11 @@ const isLeader = currentRole === "leader";
                   />
                 </div>
 
-                <div className="flex justify-end border-t border-gray-100 mt-5 pt-4">
+                <div className="flex flex-col-reverse sm:flex-row sm:justify-end border-t border-gray-100 mt-5 pt-4">
                   <button
                     onClick={handleSave}
                     disabled={!isLeader || saving}
-                    className="px-5 py-2.5 bg-violet-600 text-white rounded-lg text-xs font-semibold hover:bg-violet-700 disabled:opacity-50"
+                    className="w-full sm:w-auto px-5 py-2.5 bg-violet-600 text-white rounded-lg text-xs sm:text-sm font-semibold hover:bg-violet-700 disabled:opacity-50"
                   >
                     {saving ? "Saving..." : "Save changes"}
                   </button>
@@ -475,7 +474,7 @@ const isLeader = currentRole === "leader";
                 )}
               </div>
 
-              <div className="bg-white border border-gray-200 rounded-xl p-5">
+              <div className="w-full min-w-0 bg-white border border-gray-200 rounded-xl p-4 sm:p-5">
                 <h2 className="text-sm font-semibold text-gray-800">
                   Team visibility
                 </h2>
@@ -490,12 +489,12 @@ const isLeader = currentRole === "leader";
 
           {/* MEMBERS */}
           {activeTab === "Members & permissions" && (
-            <div className="bg-white border border-gray-200 rounded-xl p-5">
+            <div className="w-full min-w-0 bg-white border border-gray-200 rounded-xl p-4 sm:p-5">
               <h2 className="text-sm font-semibold">
                 Members & permissions
               </h2>
 
-              <p className="text-xs text-gray-400 mt-2 mb-5">
+              <p className="text-xs text-gray-400 mt-2 wrap-break-word mb-5">
                 Current team members and their assigned roles.
               </p>
 
@@ -508,9 +507,9 @@ const isLeader = currentRole === "leader";
                   members.map((member, index) => (
                     <div
                       key={member._id || getMemberId(member) || index}
-                      className="flex items-center justify-between gap-3 border-t border-gray-100 pt-3"
+                      className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3 border-t border-gray-100 pt-3"
                     >
-                      <div className="min-w-0">
+                      <div className="w-full min-w-0">
                         <p className="text-xs font-semibold text-gray-700 truncate">
                           {getMemberName(member)}
                         </p>
@@ -538,12 +537,12 @@ const isLeader = currentRole === "leader";
 
           {/* INVITATION CODE */}
           {activeTab === "Invitation code" && (
-            <div className="bg-white border border-gray-200 rounded-xl p-5">
+            <div className="w-full min-w-0 bg-white border border-gray-200 rounded-xl p-4 sm:p-5">
               <h2 className="text-sm font-semibold">
                 Invitation code
               </h2>
 
-              <p className="text-xs text-gray-400 mt-2">
+              <p className="text-xs text-gray-400 mt-2 wrap-break-word">
                 Share this code with people you want to add to your team.
               </p>
 
@@ -552,7 +551,7 @@ const isLeader = currentRole === "leader";
                   Team invitation code
                 </label>
 
-                <div className="flex gap-2 mt-2">
+                <div className="flex flex-col sm:flex-row gap-2 mt-2">
                   <input
                     readOnly
                     value={team.inviteCode || ""}
@@ -563,7 +562,7 @@ const isLeader = currentRole === "leader";
                   <button
                     onClick={handleCopyCode}
                     disabled={!team.inviteCode}
-                    className="px-4 py-2 bg-violet-600 text-white rounded-lg text-xs disabled:opacity-50"
+                    className="w-full sm:w-auto px-4 py-2 bg-violet-600 text-white rounded-lg text-xs sm:text-sm disabled:opacity-50"
                   >
                     Copy
                   </button>
@@ -573,7 +572,7 @@ const isLeader = currentRole === "leader";
                   <button
                     onClick={handleRefreshCode}
                     disabled={actionLoading}
-                    className="mt-4 px-4 py-2 border border-gray-200 rounded-lg text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                    className="mt-4 w-full sm:w-auto px-4 py-2 border border-gray-200 rounded-lg text-xs sm:text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                   >
                     {actionLoading ? "Please wait..." : "Generate new code"}
                   </button>
@@ -584,12 +583,12 @@ const isLeader = currentRole === "leader";
 
           {/* NOTIFICATIONS */}
           {activeTab === "Notifications" && (
-            <div className="bg-white border border-gray-200 rounded-xl p-5">
+            <div className="w-full min-w-0 bg-white border border-gray-200 rounded-xl p-4 sm:p-5">
               <h2 className="text-sm font-semibold">
                 Notifications
               </h2>
 
-              <p className="text-xs text-gray-400 mt-2">
+              <p className="text-xs text-gray-400 mt-2 wrap-break-word">
                 Notification preferences are not yet stored in your Team
                 model or user preferences API.
               </p>
@@ -598,12 +597,12 @@ const isLeader = currentRole === "leader";
 
           {/* DANGER ZONE */}
           {activeTab === "Danger zone" && (
-            <div className="bg-white border border-red-200 rounded-xl p-5">
+            <div className="w-full min-w-0 bg-white border border-red-200 rounded-xl p-4 sm:p-5">
               <h2 className="text-sm font-semibold text-red-500">
                 Danger zone
               </h2>
 
-              <p className="text-xs text-gray-400 mt-2">
+              <p className="text-xs text-gray-400 mt-2 wrap-break-word">
                 These actions affect team membership and ownership.
               </p>
 
@@ -613,7 +612,7 @@ const isLeader = currentRole === "leader";
                     <h3 className="text-xs font-semibold">
                       Delete this team
                     </h3>
-                    <p className="text-xs text-gray-400 mt-2">
+                    <p className="text-xs text-gray-400 mt-2 wrap-break-word">
                       Permanently delete this team and its data.
                     </p>
 
@@ -631,14 +630,14 @@ const isLeader = currentRole === "leader";
                       Transfer leadership
                     </h3>
 
-                    <p className="text-xs text-gray-400 mt-2">
+                    <p className="text-xs text-gray-400 mt-2 wrap-break-word">
                       Select a member to become the new team leader.
                     </p>
 
                     <select
                       value={newLeaderId}
                       onChange={(e) => setNewLeaderId(e.target.value)}
-                      className="w-full mt-3 border border-gray-200 rounded-lg px-3 py-2.5 text-xs outline-none focus:border-violet-500"
+                      className="w-full min-w-0 mt-3 border border-gray-200 rounded-lg px-3 py-2.5 text-xs sm:text-sm outline-none focus:border-violet-500"
                     >
                       <option value="">Select a team member</option>
 
@@ -675,7 +674,7 @@ const isLeader = currentRole === "leader";
                     Leave team
                   </h3>
 
-                  <p className="text-xs text-gray-400 mt-2">
+                  <p className="text-xs text-gray-400 mt-2 wrap-break-word">
                     Leave this team and stop receiving team updates.
                   </p>
 

@@ -333,7 +333,7 @@ const TeamMembers = () => {
 
           {/* OWNER CARD */}
 
-          <div className="bg-gradient-to-r from-purple-50 to-white border border-purple-200 rounded-xl p-5 mb-5">
+          <div className="bg-linear-to-r from-purple-50 to-white border border-purple-200 rounded-xl p-5 mb-5">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex items-center gap-4">
                 <div className="relative">
@@ -412,7 +412,7 @@ const TeamMembers = () => {
             {/* TABLE */}
 
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[850px]">
+              <table className="w-full min-w-212.5">
                 <thead className="bg-gray-50 border-y border-gray-100">
                   <tr className="text-left text-[10px] text-gray-400">
                     <th className="px-5 py-4 font-medium">Member</th>

@@ -738,7 +738,7 @@ const Tasks = () => {
                 return (
                   <div
                     key={column.value}
-                    className="min-h-[400px] rounded-xl bg-[#f1f2f7] p-3"
+                    className="min-h-100 rounded-xl bg-[#f1f2f7] p-3"
                   >
 
                     <div className="mb-4 flex items-center justify-between">
@@ -801,7 +801,7 @@ const Tasks = () => {
           {view === "List" && filteredTasks.length > 0 && (
             <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
 
-              <table className="w-full min-w-[850px] text-left">
+              <table className="w-full min-w-212.5 text-left">
 
                 <thead className="bg-gray-50">
                   <tr className="text-[11px] text-gray-400">
