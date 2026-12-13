@@ -114,7 +114,7 @@ const ProjectProgress = ({ projects }) => (
                   {project.name?.charAt(0)?.toUpperCase() || "P"}
                 </div>
 
-                <span className="min-w-0 wrap-break-wordword text-xs font-semibold text-gray-700">
+                <span className="min-w-0 break-wordwords text-xs font-semibold text-gray-700">
                   {project.name}
                 </span>
               </div>
@@ -535,7 +535,7 @@ const ReportAnalytics = () => {
   // ================= UI =================
 
   return (
-    <div className="min-h-full min-w-0 bg-[#f8f9fc]">
+    <div className="min-h-full min-w-0 bg-[#f8f9fc] px-4 py-4">
       <main className="mx-auto w-full min-w-0 p-3 sm:p-5 lg:p-7">
 
         {/* PAGE HEADER */}

@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
@@ -15,6 +16,7 @@ const getResponseData = (response) => {
 const LeaderLayout = () => {
   const location = useLocation();
   const routeState = location.state || {};
+
   const authUser = useSelector((state) => state.user?.user);
 
   const leaderName =
@@ -29,6 +31,7 @@ const LeaderLayout = () => {
     name: leaderName,
   };
 
+  // Workspace states
   const [organization, setOrganization] = useState(null);
   const [team, setTeam] = useState(null);
 
@@ -40,17 +43,24 @@ const LeaderLayout = () => {
     routeState.teamId || null
   );
 
+  const [teamName, setTeamName] = useState(
+    routeState.team?.teamName ||
+    routeState.team?.name ||
+    "Team"
+  );
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // UI state for the mobile navigation drawer
+  // Mobile sidebar state
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Close the mobile drawer whenever the route changes
+  // Close sidebar after navigation
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [location.pathname]);
 
+  // Fetch team and organization
   useEffect(() => {
     let isMounted = true;
 
@@ -67,21 +77,26 @@ const LeaderLayout = () => {
           : teamsData?.teams || [];
 
         if (!memberships.length) {
-          throw new Error("No team membership found for this user.");
+          throw new Error(
+            "No team membership found for this user."
+          );
         }
 
-        const membership = memberships.find((item) => {
-          const id =
-            item.teamId?._id ||
-            item.teamId ||
-            item._id;
+        // Find selected team
+        const membership =
+          memberships.find((item) => {
+            const id =
+              item.teamId?._id ||
+              item.teamId ||
+              item._id;
 
-          return (
-            routeState.teamId &&
-            String(id) === String(routeState.teamId)
-          );
-        }) || memberships[0];
+            return (
+              routeState.teamId &&
+              String(id) === String(routeState.teamId)
+            );
+          }) || memberships[0];
 
+        // Resolve team object
         const currentTeam =
           membership.teamId &&
           typeof membership.teamId === "object"
@@ -94,6 +109,17 @@ const LeaderLayout = () => {
           membership.teamId ||
           membership._id;
 
+        // Resolve actual team name from available response fields
+        const resolvedTeamName =
+          currentTeam?.teamName ||
+          currentTeam?.name ||
+          membership?.teamName ||
+          membership?.name ||
+          routeState.team?.teamName ||
+          routeState.team?.name ||
+          "Team";
+
+        // Resolve organization
         const organizationValue =
           membership.organizationId ||
           currentTeam.organizationId ||
@@ -114,9 +140,11 @@ const LeaderLayout = () => {
         if (!isMounted) return;
 
         setTeam(currentTeam);
+        setTeamName(resolvedTeamName);
         setTeamId(String(resolvedTeamId));
         setOrgId(String(resolvedOrgId));
 
+        // Fetch organization if not populated
         let currentOrganization =
           typeof organizationValue === "object"
             ? organizationValue
@@ -137,14 +165,15 @@ const LeaderLayout = () => {
         if (!isMounted) return;
 
         setOrganization(currentOrganization);
+
       } catch (err) {
         console.error("Leader layout data error:", err);
 
         if (isMounted) {
           setError(
             err.response?.data?.message ||
-              err.message ||
-              "Unable to load organization and team details."
+            err.message ||
+            "Unable to load organization and team details."
           );
         }
       } finally {
@@ -159,18 +188,25 @@ const LeaderLayout = () => {
     return () => {
       isMounted = false;
     };
+
   }, [routeState.teamId]);
 
+  // Organization name
   const organizationName =
     organization?.name ||
     organization?.organizationName ||
     "Organization";
 
-  const teamName =
-    team?.teamName ||
-    team?.name ||
-    "Team";
+  // Sidebar props
+  const sidebarProps = {
+    role: "leader",
+    organizationId: orgId,
+    teamName,
+    organizationName,
+    user: leaderUser,
+  };
 
+  // Data passed to child pages
   const sharedData = {
     orgId,
     organizationId: orgId,
@@ -190,23 +226,17 @@ const LeaderLayout = () => {
 
   return (
     <div className="flex min-h-screen w-full min-w-0 overflow-x-hidden bg-[#f8f9fc]">
-      {/* Desktop sidebar */}
-      <aside className="hidden shrink-0 lg:block">
-        <Sidebar
-          role="leader"
-          orgId={orgId}
-          teamId={teamId}
-          organization={organization}
-          team={team}
-          organizationName={organizationName}
-          teamName={teamName}
-          user={leaderUser}
-        />
+
+      {/* Desktop Sidebar */}
+      <aside className="hidden w-[270px] shrink-0 lg:block">
+        <Sidebar {...sidebarProps} />
       </aside>
 
-      {/* Mobile sidebar drawer */}
+      {/* Mobile Sidebar Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-100 lg:hidden">
+        <div className="fixed inset-0 z-[100] lg:hidden">
+
+          {/* Overlay */}
           <button
             type="button"
             aria-label="Close navigation menu"
@@ -214,59 +244,22 @@ const LeaderLayout = () => {
             className="absolute inset-0 h-full w-full bg-black/50"
           />
 
-          <aside className="absolute inset-y-0 left-0 z-10 h-full w-[min(82vw,280px)] max-w-70 overflow-y-auto bg-white shadow-2xl">
-            <div className="flex items-center justify-end border-b border-gray-100 px-3 py-2">
-              <button
-                type="button"
-                aria-label="Close menu"
-                onClick={() => setMobileMenuOpen(false)}
-                className="rounded-lg p-2 text-2xl leading-none text-gray-500 hover:bg-gray-100"
-              >
-                ×
-              </button>
-            </div>
+          {/* Sidebar */}
+          <aside className="absolute inset-y-0 left-0 z-[101] h-full w-[min(85vw,270px)] overflow-hidden bg-white shadow-2xl">
 
             <Sidebar
-              role="leader"
-              orgId={orgId}
-              teamId={teamId}
-              organization={organization}
-              team={team}
-              organizationName={organizationName}
-              teamName={teamName}
-              user={leaderUser}
+              {...sidebarProps}
+              onNavigate={() => setMobileMenuOpen(false)}
             />
+
           </aside>
         </div>
       )}
 
-      <div className="flex min-w-0 w-full flex-1 flex-col">
-        {/* Mobile menu trigger */}
-        <div className="flex items-center gap-3 border-b border-gray-200 bg-white px-3 py-2.5 lg:hidden">
-          <button
-            type="button"
-            aria-label="Open navigation menu"
-            aria-expanded={mobileMenuOpen}
-            onClick={() => setMobileMenuOpen(true)}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              className="h-5 w-5"
-            >
-              <path d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
-          </button>
-          <span className="min-w-0 truncate text-sm font-semibold text-gray-800">
-            {teamName}
-          </span>
-        </div>
+      {/* Main Layout */}
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
 
+        {/* Topbar */}
         <Topbar
           role="leader"
           orgId={orgId}
@@ -276,22 +269,28 @@ const LeaderLayout = () => {
           organizationName={organizationName}
           teamName={teamName}
           user={leaderUser}
+          onMenuClick={() => setMobileMenuOpen(true)}
         />
 
-        <main className="min-w-0 w-full flex-1 overflow-x-hidden">
+        {/* Page Content */}
+        <main className="w-full min-w-0 flex-1 overflow-x-hidden">
+
           {loading ? (
-            <div className="flex min-h-75 items-center justify-center px-4">
-              <p className="text-sm text-gray-500">
+            <div className="flex min-h-[300px] items-center justify-center px-4">
+              <p className="text-sm text-slate-500">
                 Loading workspace...
               </p>
             </div>
           ) : error ? (
             <div className="p-4 sm:p-6">
-              <p className="wrap-break-word text-sm text-red-500">{error}</p>
+              <p className="break-words text-sm text-red-500">
+                {error}
+              </p>
             </div>
           ) : (
             <Outlet context={sharedData} />
           )}
+
         </main>
       </div>
     </div>

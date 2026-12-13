@@ -312,7 +312,7 @@ const Overview = () => {
   // ================= UI =================
 
   return (
-    <div className="min-h-full w-full overflow-x-hidden bg-[#F7F8FC]">
+    <div className="min-h-full w-full overflow-x-hidden bg-[#F7F8FC] px-4 py-4">
       <main className="min-h-full w-full">
 
         <div className="w-full p-4 sm:p-5 md:p-6 lg:p-8">

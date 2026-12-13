@@ -355,7 +355,7 @@ const isLeader = currentRole === "leader";
   }
 
   return (
-    <div className="min-h-screen w-full min-w-0 bg-[#f8f9fc] p-3 sm:p-5 lg:p-7">
+    <div className="min-h-screen w-full min-w-0 bg-[#f8f9fc] p-3 sm:p-5 lg:p-7 px-4 py-4">
       <div className="mb-5 sm:mb-6">
         <h1 className="text-xl sm:text-2xl font-semibold text-gray-900">
           Team Settings

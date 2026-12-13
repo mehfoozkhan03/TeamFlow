@@ -229,7 +229,7 @@ const Projects = () => {
   // ================= UI =================
 
   return (
-    <div className="min-h-full w-full overflow-x-hidden bg-[#f8f9fc] text-gray-800">
+    <div className="min-h-full w-full overflow-x-hidden bg-[#f8f9fc] text-gray-800 px-4 py-4">
 
       <main className="w-full p-4 sm:p-5 md:p-7">
 

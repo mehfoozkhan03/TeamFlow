@@ -175,7 +175,7 @@ const LeaderActivity = () => {
   }, [filteredActivities]);
 
   return (
-    <div className="min-h-full w-full overflow-x-hidden bg-[#f8f9fc]">
+    <div className="min-h-full w-full overflow-x-hidden bg-[#f8f9fc] px-4 py-4">
       <main className="w-full p-4 sm:p-5 md:p-6 lg:p-7">
 
         {/* Header */}

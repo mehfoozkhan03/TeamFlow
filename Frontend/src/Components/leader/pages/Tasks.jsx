@@ -440,7 +440,7 @@ const Tasks = () => {
     const priority = normalizePriority(task.priority);
 
     return (
-      <div className="rounded-xl border border-gray-200 bg-white p-3 transition hover:shadow-md">
+      <div className="rounded-xl border border-gray-200 bg-white p-3 transition hover:shadow-md px-4 py-4">
 
         <div className="mb-3 flex items-center justify-between">
 

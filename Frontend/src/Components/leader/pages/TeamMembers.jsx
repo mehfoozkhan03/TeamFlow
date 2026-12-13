@@ -283,7 +283,7 @@ const TeamMembers = () => {
   // -----------------------------------
 
   return (
-    <div className="flex min-h-screen bg-[#f8f9fc]">
+    <div className="flex min-h-screen bg-[#f8f9fc] px-4 py-4">
       <div className="flex-1 min-w-0 flex flex-col">
         <main className="flex-1 p-5 md:p-7">
 
