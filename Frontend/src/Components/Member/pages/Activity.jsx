@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { getMemberActivities } from "../../../Services/MemberServices";
+import { ActivitySkeleton } from "../../../ResuableComponents/DashboardSkeleton/DashboardSkeleton";
 
 const icons = {
   completed: CheckCircle2,
@@ -173,6 +174,8 @@ export const Activity = () => {
       return matchesFilter && matchesSearch;
     });
   }, [activities, filter, search]);
+
+  if (loading) return <ActivitySkeleton />;
 
   return (
     <div className="min-h-screen bg-[#f7f8fc]">

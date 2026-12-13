@@ -2,6 +2,9 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useTheme } from "../../../Context/ThemeContext";
 
+// Correct export name: NotificationsSkeleton (plural).
+import { NotificationsSkeleton } from "../../../ResuableComponents/DashboardSkeleton/DashboardSkeleton";
+
 import {
   Check,
   CheckCheck,
@@ -93,7 +96,9 @@ export const Notification = () => {
 
       const response = await getNotifications();
 
-      setNotifications(response?.data || []);
+      setNotifications(
+        Array.isArray(response?.data) ? response.data : []
+      );
     } catch (err) {
       console.error(
         "Fetch Notifications Error:",
@@ -112,6 +117,11 @@ export const Notification = () => {
   useEffect(() => {
     fetchNotifications();
   }, [fetchNotifications]);
+
+  // Show skeleton while notifications are loading.
+  if (loading) {
+    return <NotificationsSkeleton />;
+  }
 
   // readAt === null means unread.
   const unreadCount = notifications.filter(
@@ -297,15 +307,7 @@ export const Notification = () => {
               isDark ? "divide-slate-700" : "divide-slate-100"
             }`}
           >
-            {loading ? (
-              <div className="p-10 text-center">
-                <div className="mx-auto h-7 w-7 animate-spin rounded-full border-2 border-violet-500 border-t-transparent" />
-
-                <p className={`mt-3 text-sm ${descriptionStyle}`}>
-                  Loading notifications...
-                </p>
-              </div>
-            ) : visible.length > 0 ? (
+            {visible.length > 0 ? (
               visible.map((item) => {
                 const [Icon, style] =
                   notificationIcon[item.type] ||

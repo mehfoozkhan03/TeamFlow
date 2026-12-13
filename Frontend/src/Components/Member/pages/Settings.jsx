@@ -1,6 +1,11 @@
 
 import React, { useEffect, useState } from "react";
-import { Check, Settings as SettingsIcon } from "lucide-react";
+import {
+  Check,
+  Settings as SettingsIcon,
+} from "lucide-react";
+
+import { SettingsSkeleton } from "../../../ResuableComponents/DashboardSkeleton/DashboardSkeleton";
 
 const DEFAULT_SETTINGS = {
   compact: false,
@@ -8,45 +13,64 @@ const DEFAULT_SETTINGS = {
   monday: true,
 };
 
-const STORAGE_KEY = "teamflow_member_settings";
-
-export const Settings = () => {
+const Settings = () => {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [saved, setSaved] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  // Load saved settings
+  // Load saved settings from localStorage when the page opens.
   useEffect(() => {
-    try {
-      const storedSettings = localStorage.getItem(STORAGE_KEY);
+    let isMounted = true;
 
-      if (storedSettings) {
-        const parsedSettings = JSON.parse(storedSettings);
+    const loadSettings = () => {
+      try {
+        const savedSettings = localStorage.getItem(
+          "teamflow_member_settings"
+        );
 
-        setSettings({
-          ...DEFAULT_SETTINGS,
-          ...parsedSettings,
-        });
+        if (savedSettings) {
+          const parsedSettings = JSON.parse(savedSettings);
+
+          if (isMounted) {
+            setSettings({
+              ...DEFAULT_SETTINGS,
+              ...parsedSettings,
+            });
+          }
+        }
+      } catch (error) {
+        console.error("Error loading settings:", error);
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
       }
-    } catch (error) {
-      console.error("Failed to load settings:", error);
-    }
+    };
+
+    // Keep skeleton visible briefly for a consistent loading experience.
+    const timer = setTimeout(loadSettings, 500);
+
+    return () => {
+      isMounted = false;
+      clearTimeout(timer);
+    };
   }, []);
 
-  // Update settings and save
-  const update = (key) => {
-    setSettings((current) => {
+  // Update a setting and save it to localStorage.
+  const updateSetting = (key) => {
+    setSettings((previousSettings) => {
       const updatedSettings = {
-        ...current,
-        [key]: !current[key],
+        ...previousSettings,
+        [key]: !previousSettings[key],
       };
 
       try {
         localStorage.setItem(
-          STORAGE_KEY,
+          "teamflow_member_settings",
           JSON.stringify(updatedSettings)
         );
       } catch (error) {
-        console.error("Failed to save settings:", error);
+        console.error("Error saving settings:", error);
       }
 
       return updatedSettings;
@@ -55,117 +79,142 @@ export const Settings = () => {
     setSaved(true);
   };
 
-  const options = [
-    {
-      key: "compact",
-      title: "Compact task cards",
-      description: "Show more tasks on screen at once.",
-    },
-    {
-      key: "motion",
-      title: "Reduce motion",
-      description: "Minimize interface animations.",
-    },
-    {
-      key: "monday",
-      title: "Start week on Monday",
-      description: "Use Monday as the first day in calendars.",
-    },
-  ];
-
+  // Reset all settings to their default values.
   const resetSettings = () => {
     setSettings(DEFAULT_SETTINGS);
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify(DEFAULT_SETTINGS)
-    );
+
+    try {
+      localStorage.setItem(
+        "teamflow_member_settings",
+        JSON.stringify(DEFAULT_SETTINGS)
+      );
+    } catch (error) {
+      console.error("Error resetting settings:", error);
+    }
+
     setSaved(true);
   };
 
-  return (
-    <div className="min-h-screen bg-[#f7f8fc]">
-      <main className="p-[30px] max-md:p-4">
-        <div className="flex items-center gap-3">
-          <SettingsIcon size={26} className="text-violet-600" />
+  const options = [
+    {
+      key: "compact",
+      title: "Compact View",
+      description: "Show more content with less spacing.",
+    },
+    {
+      key: "motion",
+      title: "Reduce Animations",
+      description: "Minimize animations and transitions.",
+    },
+    {
+      key: "monday",
+      title: "Start Week on Monday",
+      description: "Use Monday as the first day of the week.",
+    },
+  ];
 
-          <h1 className="text-[30px] font-medium text-slate-900">
-            Settings
-          </h1>
+  // Show skeleton while settings are loading.
+  if (loading) {
+    return <SettingsSkeleton />;
+  }
+
+  return (
+    <div className="space-y-6 p-6">
+
+      {/* Page Heading */}
+      <div className="flex items-center gap-3">
+        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100 text-blue-600">
+          <SettingsIcon size={22} />
         </div>
 
-        <p className="mt-2 text-sm text-slate-500">
-          Personalize how TeamFlow works for you.
-        </p>
+        <div>
+          <h1 className="text-2xl font-bold text-slate-800">
+            Settings
+          </h1>
 
-        <section className="mt-7 max-w-[875px] rounded-2xl border border-slate-200 bg-white px-6">
-          <div className="flex items-center justify-between border-b border-slate-200 py-6">
-            <div>
-              <h2 className="text-lg font-medium text-slate-900">
-                Workspace preferences
-              </h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Customize your dashboard preferences.
+          </p>
+        </div>
+      </div>
 
-              <p className="mt-1 text-xs text-slate-400">
-                Customize your workspace experience.
-              </p>
-            </div>
+      {/* Preferences Section */}
+      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
 
-            {saved && (
-              <span className="flex items-center gap-1 text-xs text-emerald-600">
-                <Check size={15} />
-                Saved
-              </span>
-            )}
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-800">
+              Preferences
+            </h2>
+
+            <p className="mt-1 text-sm text-slate-500">
+              Manage your dashboard experience.
+            </p>
           </div>
 
+          {saved && (
+            <div className="flex items-center gap-1 text-sm font-medium text-green-600">
+              <Check size={16} />
+              Saved
+            </div>
+          )}
+        </div>
+
+        {/* Settings Options */}
+        <div className="mt-6 divide-y divide-slate-100">
           {options.map((option) => (
             <div
               key={option.key}
-              className="flex items-center justify-between gap-5 border-b border-slate-100 py-5"
+              className="flex items-center justify-between gap-4 py-5"
             >
               <div>
-                <b className="text-xs text-slate-800">
+                <h3 className="font-medium text-slate-800">
                   {option.title}
-                </b>
+                </h3>
 
-                <p className="mt-1 text-[10px] text-slate-400">
+                <p className="mt-1 text-sm text-slate-500">
                   {option.description}
                 </p>
               </div>
 
+              {/* Toggle Switch */}
               <button
                 type="button"
-                role="switch"
-                aria-checked={settings[option.key]}
+                onClick={() => updateSetting(option.key)}
                 aria-label={`Toggle ${option.title}`}
-                onClick={() => update(option.key)}
-                className={`h-6 w-11 shrink-0 rounded-full p-1 transition ${
+                aria-pressed={settings[option.key]}
+                className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
                   settings[option.key]
-                    ? "bg-violet-600"
+                    ? "bg-blue-600"
                     : "bg-slate-300"
                 }`}
               >
                 <span
-                  className={`block h-4 w-4 rounded-full bg-white transition ${
+                  className={`absolute top-1 h-4 w-4 rounded-full bg-white transition-transform ${
                     settings[option.key]
-                      ? "translate-x-5"
-                      : ""
+                      ? "translate-x-6"
+                      : "translate-x-1"
                   }`}
                 />
               </button>
             </div>
           ))}
+        </div>
 
-          <div className="flex justify-end py-5">
-            <button
-              type="button"
-              onClick={resetSettings}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-            >
-              Reset to default
-            </button>
-          </div>
-        </section>
-      </main>
+        {/* Reset Button */}
+        <div className="mt-6 flex justify-end border-t border-slate-100 pt-5">
+          <button
+            type="button"
+            onClick={resetSettings}
+            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
+          >
+            Reset to Default
+          </button>
+        </div>
+
+      </div>
     </div>
   );
 };
+
+export default Settings;

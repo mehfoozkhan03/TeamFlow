@@ -18,6 +18,8 @@ import {
 } from "../../../Services/MemberServices";
 
 import { useTheme } from "../../../Context/ThemeContext";
+import { ProjectsSkeleton } from "../../../ResuableComponents/DashboardSkeleton/DashboardSkeleton";
+
 
 // Generate initials from a populated user.
 const getInitials = (user) => {
@@ -77,7 +79,10 @@ export const Projects = () => {
     : "text-slate-500";
 
   const fetchProjects = useCallback(async () => {
-  if (!organizationId) return;
+  if (!organizationId) {
+    setLoading(false);
+    return;
+  }
 
   try {
     setLoading(true);
@@ -187,6 +192,8 @@ useEffect(() => {
   const completedTasks = tasks.filter(
     (task) => task.status === "done"
   ).length;
+
+  if (loading) return <ProjectsSkeleton />;
 
   return (
     <div

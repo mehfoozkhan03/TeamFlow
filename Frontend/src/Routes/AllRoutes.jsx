@@ -47,9 +47,8 @@ import { Projects as MemberProjects } from "../Components/Member/pages/Project";
 import { TeamMember } from "../Components/Member/pages/TeamMember";
 import { Activity as MemberActivity } from "../Components/Member/pages/Activity";
 import { Notification } from "../Components/Member/pages/Notification";
-import { MyProfile } from "../Components/Member/pages/MyProfile";
-import { Settings as MemberSettings } from "../Components/Member/pages/Settings";
-
+import MyProfile from "../Components/Member/pages/MyProfile";
+import MemberSettings from "../Components/Member/pages/Settings";
 // ================= LEADER DASHBOARD PAGES =================
 
 import Overview from "../Components/leader/pages/Overview";

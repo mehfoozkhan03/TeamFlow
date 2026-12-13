@@ -37,6 +37,8 @@ import {
   getMyOrganizationTasks,
   updateMemberTask,
 } from "../../../Services/MemberServices";
+import { TasksSkeleton } from "../../../ResuableComponents/DashboardSkeleton/DashboardSkeleton";
+
 
 // ======================================
 // HELPERS
@@ -704,6 +706,8 @@ export const MyTasks = () => {
   // ======================================
   // UI
   // ======================================
+
+  if (loading) return <TasksSkeleton />;
 
   return (
     <main className="min-h-full w-full min-w-0 bg-[#f7f8fc] p-4 sm:p-6 lg:p-8">
