@@ -1,6 +1,8 @@
+
 import { useEffect, useState } from "react";
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
+import { Menu } from "lucide-react";
 
 import { Sidebar } from "../../ResuableComponents/Sidebar";
 import { Topbar } from "../../ResuableComponents/Topbar";
@@ -9,11 +11,15 @@ import { getMyTeams } from "../../Services/TeamServices";
 export const MemberLayout = () => {
   const user = useSelector((state) => state.user?.user);
 
+  const location = useLocation();
+
   const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Fetch the teams joined by the logged-in member.
+  // ================= FETCH MEMBER TEAMS =================
+
   useEffect(() => {
     let isMounted = true;
 
@@ -58,6 +64,8 @@ export const MemberLayout = () => {
     };
   }, []);
 
+  // ================= USER DETAILS =================
+
   const memberUser = {
     ...user,
     name:
@@ -67,6 +75,8 @@ export const MemberLayout = () => {
       user?.email?.split("@")[0] ||
       "Team Member",
   };
+
+  // ================= TEAM DETAILS =================
 
   const currentTeam = teams[0] || null;
 
@@ -82,35 +92,167 @@ export const MemberLayout = () => {
       : organization;
 
   const teamId = currentTeam?._id || null;
+
   const teamName = loading
     ? "Loading team..."
     : currentTeam?.teamName ||
       currentTeam?.name ||
       "No team joined";
+
+  // ================= ACTIVE PAGE =================
+
+  const activeTab = location.pathname
+    .split("/")
+    .filter(Boolean)
+    .pop();
+
+  const activeTabName = {
+    overview: "Overview",
+    tasks: "My Tasks",
+    "my-tasks": "My Tasks",
+    projects: "Projects",
+    members: "Team Members",
+    "team-members": "Team Members",
+    activity: "Activity",
+    notifications: "Notifications",
+    profile: "My Profile",
+  };
+
+  const currentPage =
+    activeTabName[activeTab] ||
+    activeTab?.replace(/-/g, " ") ||
+    "Dashboard";
+
+  // ================= MOBILE MENU =================
+
+  const closeMobileMenu = () => {
+    setMobileMenuOpen(false);
+  };
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
+
+  // ================= UI =================
+
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50">
-      {/* Sidebar */}
-      <Sidebar
-        role="member"
-        teamName={teamName}
-        user={memberUser}
-      />
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Topbar */}
-        <Topbar
+    <div className="flex h-dvh w-full overflow-hidden bg-slate-50">
+
+      {/* ================= DESKTOP SIDEBAR ================= */}
+
+      <aside className="hidden shrink-0 md:flex">
+        <Sidebar
           role="member"
           teamName={teamName}
           user={memberUser}
         />
-        {/* Page Content */}
-        <main className="flex-1 overflow-y-auto">
+      </aside>
+
+      {/* ================= MOBILE OVERLAY ================= */}
+
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm md:hidden"
+          onClick={closeMobileMenu}
+        />
+      )}
+
+      {/* ================= MOBILE SIDEBAR ================= */}
+
+      <aside
+        className={`
+          fixed inset-y-0 left-0 z-50
+          w-[270px] max-w-[85vw]
+          overflow-hidden
+          bg-white shadow-xl
+          transition-transform duration-300 ease-in-out
+          md:hidden
+          ${
+            mobileMenuOpen
+              ? "translate-x-0"
+              : "-translate-x-full"
+          }
+        `}
+      >
+        <div className="h-full w-full overflow-y-auto overflow-x-hidden">
+          <Sidebar
+            role="member"
+            teamName={teamName}
+            user={memberUser}
+            onClose={closeMobileMenu}
+          />
+        </div>
+      </aside>
+
+      {/* ================= MAIN CONTENT ================= */}
+
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+
+        {/* ================= TOPBAR ================= */}
+
+        <header className="flex min-h-[72px] w-full shrink-0 items-center overflow-hidden border-b border-slate-200 bg-white">
+
+          {/* MOBILE HAMBURGER */}
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className="ml-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-700 transition hover:bg-slate-100 md:hidden"
+            aria-label="Open navigation menu"
+            aria-expanded={mobileMenuOpen}
+          >
+            <Menu size={24} />
+          </button>
+
+          {/* MOBILE TEAM NAME + ACTIVE PAGE */}
+
+          <div className="ml-2 min-w-0 flex-1 md:hidden">
+            <p className="truncate text-sm font-bold text-slate-900">
+              {teamName}
+            </p>
+
+            <p className="truncate text-xs font-medium capitalize text-violet-600">
+              {currentPage}
+            </p>
+          </div>
+
+          {/* EXISTING TOPBAR */}
+
+          <div className="hidden min-w-0 flex-1 md:block">
+            <Topbar
+              role="member"
+              teamName={teamName}
+              user={memberUser}
+            />
+          </div>
+
+          {/* MOBILE TOPBAR */}
+
+          <div className="min-w-0 shrink-0 md:hidden">
+            <Topbar
+              role="member"
+              teamName={teamName}
+              user={memberUser}
+            />
+          </div>
+
+        </header>
+
+        {/* ================= PAGE CONTENT ================= */}
+
+        <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
+
+          {/* ERROR MESSAGE */}
+
           {error && (
-            <div className="px-6 pt-4">
+            <div className="px-4 pt-4 md:px-6">
               <p className="rounded-lg bg-red-50 p-3 text-sm text-red-600">
                 {error}
               </p>
             </div>
           )}
+
+          {/* CHILD ROUTES */}
 
           <Outlet
             context={{
@@ -123,8 +265,12 @@ export const MemberLayout = () => {
               error,
             }}
           />
+
         </main>
+
       </div>
     </div>
   );
 };
+
+export default MemberLayout;
