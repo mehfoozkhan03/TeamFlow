@@ -1,5 +1,11 @@
 
-import { useEffect, useMemo, useState, useCallback } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  useCallback,
+} from "react";
+
 import { useOutletContext } from "react-router-dom";
 
 import {
@@ -10,6 +16,8 @@ import {
   FolderKanban,
   UserRound,
 } from "lucide-react";
+
+import { useTheme } from "../../../Context/ThemeContext";
 
 import PageHeader from "../Components/PageHeader";
 import StatusBadge from "../Components/StatusBadge";
@@ -24,15 +32,59 @@ import {
 export const Projects = () => {
   const { organizationId } = useOutletContext();
 
+  // GLOBAL THEME
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
+
   const [projects, setProjects] = useState([]);
   const [search, setSearch] = useState("");
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [creating, setCreating] = useState(false);
 
-  // Fetch organization projects
+  // ================= THEME STYLES =================
+
+  const pageStyle = isDark
+    ? "bg-[#171923] text-slate-100"
+    : "bg-[#f7f8fc] text-slate-900";
+
+  const cardStyle = isDark
+    ? "border-slate-700 bg-[#202433]"
+    : "border-slate-200 bg-white";
+
+  const headingStyle = isDark
+    ? "text-slate-100"
+    : "text-slate-900";
+
+  const descriptionStyle = isDark
+    ? "text-slate-400"
+    : "text-slate-500";
+
+  const inputContainerStyle = isDark
+    ? "border-slate-700 bg-[#202433]"
+    : "border-slate-200 bg-white";
+
+  const inputStyle = isDark
+    ? "text-white placeholder:text-slate-500"
+    : "text-slate-900 placeholder:text-slate-400";
+
+  const buttonStyle = isDark
+    ? "border-slate-700 text-slate-300 hover:bg-slate-700"
+    : "border-slate-200 text-slate-500 hover:bg-slate-100";
+
+  const tableHeaderStyle = isDark
+    ? "border-slate-700 bg-slate-800 text-slate-400"
+    : "border-slate-200 bg-slate-50 text-slate-500";
+
+  const tableRowStyle = isDark
+    ? "divide-slate-700"
+    : "divide-slate-200";
+
+  // ================= FETCH PROJECTS =================
+
   const fetchProjects = useCallback(async () => {
     if (!organizationId) {
       setError("Organization ID is missing.");
@@ -47,15 +99,18 @@ export const Projects = () => {
 
       const response = await getOwnerProjects(organizationId);
 
-      const projectList = Array.isArray(response)
-        ? response
-        : Array.isArray(response?.projects)
-          ? response.projects
-          : Array.isArray(response?.data?.projects)
-            ? response.data.projects
-            : Array.isArray(response?.data)
-              ? response.data
-              : [];
+      console.log("Owner Projects Response:", response);
+
+      const projectList =
+        Array.isArray(response)
+          ? response
+          : Array.isArray(response?.projects)
+            ? response.projects
+            : Array.isArray(response?.data?.projects)
+              ? response.data.projects
+              : Array.isArray(response?.data)
+                ? response.data
+                : [];
 
       setProjects(projectList);
     } catch (err) {
@@ -63,9 +118,9 @@ export const Projects = () => {
 
       setError(
         err?.response?.data?.message ||
-          err?.response?.data?.msg ||
-          err?.message ||
-          "Unable to fetch projects."
+        err?.response?.data?.msg ||
+        err?.message ||
+        "Unable to fetch projects."
       );
 
       setProjects([]);
@@ -74,12 +129,14 @@ export const Projects = () => {
     }
   }, [organizationId]);
 
-  // Fetch when organization changes
+  // ================= INITIAL FETCH =================
+
   useEffect(() => {
     fetchProjects();
   }, [fetchProjects]);
 
-  // Create project
+  // ================= CREATE PROJECT =================
+
   const handleCreateProject = async (projectData) => {
     if (!organizationId) {
       throw new Error("Organization ID is missing.");
@@ -89,23 +146,19 @@ export const Projects = () => {
       setCreating(true);
       setError("");
 
-      const response = await createOwnerProject(
-        organizationId,
-        projectData
-      );
-
-      console.log("Create Project Response:", response);
+      await createOwnerProject(organizationId, projectData);
 
       setIsModalOpen(false);
+
       await fetchProjects();
     } catch (err) {
       console.error("Create Project Error:", err);
 
       setError(
         err?.response?.data?.message ||
-          err?.response?.data?.msg ||
-          err?.message ||
-          "Unable to create project."
+        err?.response?.data?.msg ||
+        err?.message ||
+        "Unable to create project."
       );
 
       throw err;
@@ -114,7 +167,8 @@ export const Projects = () => {
     }
   };
 
-  // Search projects
+  // ================= SEARCH PROJECTS =================
+
   const filteredProjects = useMemo(() => {
     const searchValue = search.toLowerCase().trim();
 
@@ -125,7 +179,8 @@ export const Projects = () => {
     );
   }, [projects, search]);
 
-  // Calculate project progress
+  // ================= PROJECT PROGRESS =================
+
   const getProgress = (project) => {
     if (typeof project.progress === "number") {
       return Math.min(100, Math.max(0, project.progress));
@@ -144,20 +199,22 @@ export const Projects = () => {
     return Math.round((completed / tasks.length) * 100);
   };
 
+  // ================= UI =================
+
   return (
-    <div className="mx-auto w-full min-w-0 max-w-full space-y-5 py-4 px-4">
+    <div className={`min-h-full w-full min-w-0 space-y-5 px-4 py-4 transition-colors duration-200 ${pageStyle}`}>
 
-      {/* Page Header */}
-      <div className="w-full min-w-0">
-        <PageHeader
-          title="Projects"
-          description="Manage and monitor all organization projects."
-          action="Create Project"
-          onAction={() => setIsModalOpen(true)}
-        />
-      </div>
+      {/* PAGE HEADER */}
 
-      {/* Create Project Modal */}
+      <PageHeader
+        title="Projects"
+        description="Manage and monitor all organization projects."
+        action="Create Project"
+        onAction={() => setIsModalOpen(true)}
+      />
+
+      {/* CREATE PROJECT MODAL */}
+
       <CreateProjectModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
@@ -165,21 +222,19 @@ export const Projects = () => {
         loading={creating}
       />
 
-      {/* Search and Refresh */}
-      <div className="flex w-full min-w-0 items-center gap-2 sm:gap-3">
+      {/* SEARCH AND REFRESH */}
 
-        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 sm:gap-3 sm:px-4">
-          <Search
-            size={18}
-            className="shrink-0 text-slate-400"
-          />
+      <div className="flex w-full min-w-0 items-center gap-3">
+
+        <div className={`flex min-w-0 flex-1 items-center gap-3 rounded-xl border px-4 py-3 ${inputContainerStyle}`}>
+          <Search size={18} className={descriptionStyle} />
 
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search projects..."
-            className="w-full min-w-0 appearance-none border-0 !border-none bg-transparent !bg-transparent p-0 text-sm text-white no-underline shadow-none outline-none ring-0 placeholder:text-slate-400 focus:!border-none focus:!bg-transparent focus:outline-none focus:ring-0 focus:shadow-none"
+            className={`w-full min-w-0 bg-transparent text-sm outline-none ${inputStyle}`}
           />
         </div>
 
@@ -187,8 +242,8 @@ export const Projects = () => {
           type="button"
           onClick={fetchProjects}
           disabled={loading}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-700 text-slate-300 transition hover:bg-slate-800 disabled:opacity-50"
           title="Refresh projects"
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition ${buttonStyle}`}
         >
           <RefreshCw
             size={18}
@@ -197,57 +252,70 @@ export const Projects = () => {
         </button>
       </div>
 
-      {/* Error */}
+      {/* ERROR */}
+
       {error && (
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400">
-          <span className="min-w-0 flex-1 break-words">
-            {error}
-          </span>
+        <div className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 text-sm ${
+          isDark
+            ? "border-red-900 bg-red-950/40 text-red-300"
+            : "border-red-200 bg-red-50 text-red-700"
+        }`}>
+          <span>{error}</span>
 
           <button
             type="button"
             onClick={fetchProjects}
-            className="shrink-0 font-semibold underline"
+            className="font-semibold underline"
           >
             Retry
           </button>
         </div>
       )}
 
-      {/* Loading */}
+      {/* LOADING */}
+
       {loading && (
-        <div className="rounded-xl border border-slate-800 bg-slate-900 p-8 text-center text-sm text-slate-400">
-          Loading projects...
+        <div className={`rounded-2xl border p-8 text-center ${cardStyle}`}>
+          <RefreshCw className="mx-auto mb-3 animate-spin text-purple-500" size={25} />
+
+          <p className={`text-sm ${descriptionStyle}`}>
+            Loading projects...
+          </p>
         </div>
       )}
 
-      {/* Empty State */}
+      {/* EMPTY STATE */}
+
       {!loading && filteredProjects.length === 0 && (
-        <div className="rounded-xl border border-slate-800 bg-slate-900 px-4 py-10 text-center">
-          <FolderKanban
-            size={32}
-            className="mx-auto mb-3 text-slate-500"
-          />
+        <div className={`rounded-2xl border px-4 py-10 text-center ${cardStyle}`}>
+          <FolderKanban size={34} className="mx-auto mb-3 text-slate-400" />
 
-          <p className="font-semibold text-white">
-            {error
-              ? "Unable to display projects."
-              : search
-                ? "No matching projects found."
-                : "No projects found."}
-          </p>
+          <h3 className={`font-semibold ${headingStyle}`}>
+            {search ? "No matching projects found" : "No projects found"}
+          </h3>
 
-          <p className="mt-1 text-sm text-slate-400">
+          <p className={`mt-1 text-sm ${descriptionStyle}`}>
             {search
               ? "Try another search term."
               : "Create your first project to get started."}
           </p>
+
+          {!search && (
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(true)}
+              className="mt-5 rounded-lg bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-purple-700"
+            >
+              Create Project
+            </button>
+          )}
         </div>
       )}
 
-      {/* Mobile Project Cards */}
+      {/* MOBILE PROJECT CARDS */}
+
       {!loading && filteredProjects.length > 0 && (
-        <div className="grid w-full min-w-0 grid-cols-1 gap-4 md:hidden">
+        <div className="grid grid-cols-1 gap-4 md:hidden">
 
           {filteredProjects.map((project) => {
             const progress = getProgress(project);
@@ -255,71 +323,63 @@ export const Projects = () => {
             return (
               <article
                 key={project._id}
-                className="w-full min-w-0 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-sm"
+                className={`overflow-hidden rounded-2xl border shadow-sm ${cardStyle}`}
               >
-
-                {/* Card Header */}
-                <div className="flex min-w-0 items-start justify-between gap-3 border-b border-slate-800 p-4">
-
-                  <div className="min-w-0 flex-1">
-                    <p className="mb-1 text-xs font-medium uppercase tracking-wider text-slate-500">
-                      Project
+                <div className={`flex items-start justify-between gap-3 border-b p-4 ${
+                  isDark ? "border-slate-700" : "border-slate-200"
+                }`}>
+                  <div className="min-w-0">
+                    <p className={`mb-1 text-xs ${descriptionStyle}`}>
+                      PROJECT
                     </p>
 
-                    <h3 className="break-words text-base font-semibold text-white">
-                      {project.name}
+                    <h3 className={`break-words font-semibold ${headingStyle}`}>
+                      {project.name || "Untitled Project"}
                     </h3>
                   </div>
 
                   <button
                     type="button"
-                    aria-label={`Options for ${project.name}`}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-800 hover:text-white"
+                    aria-label="Project options"
+                    className={`rounded-lg p-2 ${buttonStyle}`}
                   >
-                    <MoreHorizontal size={21} />
+                    <MoreHorizontal size={20} />
                   </button>
                 </div>
 
-                {/* Project Information */}
-                <div className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-5 p-4">
+                <div className="grid grid-cols-2 gap-5 p-4">
 
-                  {/* Team Leader */}
-                  <div className="min-w-0">
-                    <div className="mb-2 flex items-center gap-2 text-xs text-slate-500">
-                      <UserRound size={14} className="shrink-0" />
-                      <span>Team Leader</span>
+                  <div>
+                    <div className={`mb-2 flex items-center gap-2 text-xs ${descriptionStyle}`}>
+                      <UserRound size={14} />
+                      Team Leader
                     </div>
 
-                    <p className="break-words text-sm font-medium text-slate-200">
+                    <p className={`text-sm font-medium ${headingStyle}`}>
                       {project.owner?.name || "Not assigned"}
                     </p>
                   </div>
 
-                  {/* Members */}
-                  <div className="min-w-0">
-                    <div className="mb-2 flex items-center gap-2 text-xs text-slate-500">
-                      <Users size={14} className="shrink-0" />
-                      <span>Members</span>
+                  <div>
+                    <div className={`mb-2 flex items-center gap-2 text-xs ${descriptionStyle}`}>
+                      <Users size={14} />
+                      Members
                     </div>
 
-                    <p className="text-sm font-medium text-slate-200">
+                    <p className={`text-sm font-medium ${headingStyle}`}>
                       {project.members?.length || 0}
                     </p>
                   </div>
 
-                  {/* Progress */}
-                  <div className="col-span-2 min-w-0">
-                    <div className="mb-2 flex items-center justify-between gap-3">
-                      <span className="text-xs text-slate-500">
-                        Progress
-                      </span>
-
-                      <span className="shrink-0 text-xs font-semibold text-slate-300">
-                        {progress}%
-                      </span>
+                  <div className="col-span-2">
+                    <div className="mb-2 flex justify-between text-xs">
+                      <span className={descriptionStyle}>Progress</span>
+                      <span className={headingStyle}>{progress}%</span>
                     </div>
 
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-700">
+                    <div className={`h-2 overflow-hidden rounded-full ${
+                      isDark ? "bg-slate-700" : "bg-slate-100"
+                    }`}>
                       <div
                         className="h-full rounded-full bg-purple-600 transition-all"
                         style={{ width: `${progress}%` }}
@@ -328,24 +388,24 @@ export const Projects = () => {
                   </div>
                 </div>
 
-                {/* Card Footer */}
-                <div className="flex min-w-0 items-center justify-between gap-3 border-t border-slate-800 bg-slate-800/30 px-4 py-3">
-
-                  <div className="min-w-0">
-                    <p className="mb-1 text-xs text-slate-500">
+                <div className={`flex items-center justify-between border-t px-4 py-3 ${
+                  isDark
+                    ? "border-slate-700 bg-slate-800/50"
+                    : "border-slate-200 bg-slate-50"
+                }`}>
+                  <div>
+                    <p className={`mb-1 text-xs ${descriptionStyle}`}>
                       Status
                     </p>
-
                     <StatusBadge status={project.status} />
                   </div>
 
-                  <div className="min-w-0 text-right">
-                    <p className="mb-1 text-xs text-slate-500">
+                  <div className="text-right">
+                    <p className={`mb-1 text-xs ${descriptionStyle}`}>
                       Project ID
                     </p>
-
-                    <span className="text-xs text-slate-400">
-                      {String(project._id).slice(-6)}
+                    <span className={`text-xs ${descriptionStyle}`}>
+                      {String(project._id || "").slice(-6)}
                     </span>
                   </div>
                 </div>
@@ -355,14 +415,14 @@ export const Projects = () => {
         </div>
       )}
 
-      {/* Tablet and Desktop Table */}
-      {!loading && filteredProjects.length > 0 && (
-        <div className="hidden w-full min-w-0 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 md:block">
+      {/* DESKTOP PROJECT TABLE */}
 
-          <div className="w-full overflow-x-auto overscroll-x-contain">
+      {!loading && filteredProjects.length > 0 && (
+        <div className={`hidden overflow-hidden rounded-2xl border shadow-sm md:block ${cardStyle}`}>
+          <div className="w-full overflow-x-auto">
             <table className="w-full min-w-[800px] border-collapse text-left">
 
-              <thead className="border-b border-slate-800 bg-slate-800/50">
+              <thead className={`border-b ${tableHeaderStyle}`}>
                 <tr>
                   {[
                     "Project",
@@ -374,7 +434,7 @@ export const Projects = () => {
                   ].map((header) => (
                     <th
                       key={header}
-                      className="whitespace-nowrap px-5 py-4 text-xs font-semibold uppercase tracking-wide text-slate-400"
+                      className="whitespace-nowrap px-5 py-4 text-xs font-semibold uppercase tracking-wide"
                     >
                       {header}
                     </th>
@@ -382,37 +442,43 @@ export const Projects = () => {
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-slate-800">
+              <tbody className={`divide-y ${tableRowStyle}`}>
                 {filteredProjects.map((project) => {
                   const progress = getProgress(project);
 
                   return (
                     <tr
                       key={project._id}
-                      className="transition hover:bg-slate-800/40"
+                      className={`transition-colors ${
+                        isDark
+                          ? "hover:bg-slate-800/50"
+                          : "hover:bg-slate-50"
+                      }`}
                     >
-                      <td className="whitespace-nowrap px-5 py-4 text-sm font-semibold text-white">
-                        {project.name}
+                      <td className={`whitespace-nowrap px-5 py-4 text-sm font-semibold ${headingStyle}`}>
+                        {project.name || "Untitled Project"}
                       </td>
 
-                      <td className="whitespace-nowrap px-5 py-4 text-sm text-slate-300">
+                      <td className={`whitespace-nowrap px-5 py-4 text-sm ${descriptionStyle}`}>
                         {project.owner?.name || "Not assigned"}
                       </td>
 
-                      <td className="px-5 py-4 text-sm text-slate-300">
+                      <td className={`px-5 py-4 text-sm ${descriptionStyle}`}>
                         {project.members?.length || 0}
                       </td>
 
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-2">
-                          <div className="h-2 w-24 shrink-0 overflow-hidden rounded-full bg-slate-700">
+                          <div className={`h-2 w-24 overflow-hidden rounded-full ${
+                            isDark ? "bg-slate-700" : "bg-slate-100"
+                          }`}>
                             <div
                               className="h-full rounded-full bg-purple-600"
                               style={{ width: `${progress}%` }}
                             />
                           </div>
 
-                          <span className="whitespace-nowrap text-xs text-slate-400">
+                          <span className={`text-xs ${descriptionStyle}`}>
                             {progress}%
                           </span>
                         </div>
@@ -425,8 +491,8 @@ export const Projects = () => {
                       <td className="px-5 py-4">
                         <button
                           type="button"
-                          aria-label={`Options for ${project.name}`}
-                          className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-700 hover:text-white"
+                          aria-label="Project options"
+                          className={`rounded-lg p-2 transition ${buttonStyle}`}
                         >
                           <MoreHorizontal size={20} />
                         </button>
@@ -439,6 +505,7 @@ export const Projects = () => {
           </div>
         </div>
       )}
+
     </div>
   );
 };

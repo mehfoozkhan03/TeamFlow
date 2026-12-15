@@ -1,5 +1,11 @@
 
-import { useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
 import { useOutletContext } from "react-router-dom";
 
 import {
@@ -8,6 +14,8 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
+
+import { useTheme } from "../../../Context/ThemeContext";
 
 import PageHeader from "../Components/PageHeader";
 import TableWrapper from "../Components/TableWrapper";
@@ -20,17 +28,53 @@ import {
 
 export const Members = () => {
   const { organizationId } = useOutletContext();
+  const { theme } = useTheme();
+
+  const isDark = theme === "dark";
 
   const [members, setMembers] = useState([]);
   const [search, setSearch] = useState("");
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
   const [deletingId, setDeletingId] = useState(null);
 
-  // ================= FETCH MEMBERS =================
+  // Theme styles
+  const pageStyle = isDark
+    ? "bg-[#171923] text-slate-100"
+    : "bg-[#f7f8fc] text-slate-900";
 
-  const fetchMembers = async () => {
+  const cardStyle = isDark
+    ? "border-slate-700 bg-[#202433]"
+    : "border-slate-200 bg-white";
+
+  const headingStyle = isDark
+    ? "text-slate-100"
+    : "text-slate-800";
+
+  const descriptionStyle = isDark
+    ? "text-slate-400"
+    : "text-slate-500";
+
+  const inputStyle = isDark
+    ? "text-slate-100 placeholder:text-slate-500"
+    : "text-slate-800 placeholder:text-slate-400";
+
+  const mutedStyle = isDark
+    ? "text-slate-400"
+    : "text-slate-500";
+
+  // Fetch Members
+  const fetchMembers = useCallback(async () => {
+    if (!organizationId) {
+      setMembers([]);
+      setError("Organization ID is missing.");
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       setError("");
@@ -39,36 +83,39 @@ export const Members = () => {
 
       console.log("Members API Response:", response);
 
-      // Backend returns { success, total, members }
-      setMembers(
-        Array.isArray(response?.members)
-          ? response.members
-          : []
-      );
-    } catch (error) {
-      console.error("Members API Error:", error);
+      const memberList = Array.isArray(response?.members)
+        ? response.members
+        : Array.isArray(response?.data?.members)
+          ? response.data.members
+          : [];
+
+      setMembers(memberList);
+    } catch (err) {
+      console.error("Members API Error:", err);
 
       setError(
-        error.response?.data?.message ||
-          "Unable to fetch organization members."
+        err?.response?.data?.message ||
+        err?.response?.data?.msg ||
+        err?.message ||
+        "Unable to fetch organization members."
       );
+
+      setMembers([]);
     } finally {
       setLoading(false);
     }
-  };
-
-  // ================= INITIAL FETCH =================
-
-  useEffect(() => {
-    if (organizationId) {
-      fetchMembers();
-    }
   }, [organizationId]);
 
-  // ================= SEARCH MEMBERS =================
+  // Initial Fetch
+  useEffect(() => {
+    fetchMembers();
+  }, [fetchMembers]);
 
+  // Search Members
   const filteredMembers = useMemo(() => {
     const searchValue = search.toLowerCase().trim();
+
+    if (!searchValue) return members;
 
     return members.filter((member) => {
       const user = member.user || {};
@@ -82,27 +129,25 @@ export const Members = () => {
     });
   }, [members, search]);
 
-  // ================= FORMAT ROLE =================
-
+  // Format Role
   const formatRole = (role) => {
     if (!role) return "Member";
 
     return role.charAt(0).toUpperCase() + role.slice(1);
   };
 
-  // ================= FORMAT STATUS =================
-
+  // Format Status
   const formatStatus = (status) => {
     if (!status) return "Unknown";
 
     return status.charAt(0).toUpperCase() + status.slice(1);
   };
 
-  // ================= REMOVE MEMBER =================
-
+  // Remove Member
   const handleRemoveMember = async (member) => {
     if (member.role === "owner") {
       setError("The organization owner cannot be removed.");
+      setSuccess("");
       return;
     }
 
@@ -124,70 +169,100 @@ export const Members = () => {
         member._id
       );
 
-      // Update UI after successful API response
       setMembers((prevMembers) =>
-        prevMembers.filter(
-          (item) => item._id !== member._id
-        )
+        prevMembers.filter((item) => item._id !== member._id)
       );
 
       setSuccess(
-        response?.message || "Member removed successfully."
+        response?.message ||
+        "Member removed successfully."
       );
-    } catch (error) {
-      console.error("Remove Member Error:", error);
+    } catch (err) {
+      console.error("Remove Member Error:", err);
 
       setError(
-        error.response?.data?.message ||
-          "Unable to remove organization member."
+        err?.response?.data?.message ||
+        err?.response?.data?.msg ||
+        err?.message ||
+        "Unable to remove organization member."
       );
     } finally {
       setDeletingId(null);
     }
   };
 
-  // ================= UI =================
-
   return (
-    <div className="space-y-5 px-3 py-4">
+    <div
+      className={`min-h-screen space-y-5 px-4 py-4 transition-colors duration-300 ${pageStyle}`}
+    >
+      {/* Page Header */}
       <PageHeader
         title="Organization Members"
         description="Manage organization members and their roles."
       />
 
-      {/* SUCCESS MESSAGE */}
+      {/* Success Message */}
       {success && (
-        <div className="rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-700">
+        <div
+          className={`rounded-xl border p-3 text-sm ${
+            isDark
+              ? "border-green-900/60 bg-green-950/40 text-green-300"
+              : "border-green-200 bg-green-50 text-green-700"
+          }`}
+        >
           {success}
         </div>
       )}
 
-      {/* ERROR MESSAGE */}
+      {/* Error Message */}
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-600">
-          {error}
+        <div
+          className={`flex items-center justify-between gap-3 rounded-xl border p-3 text-sm ${
+            isDark
+              ? "border-red-900/60 bg-red-950/40 text-red-300"
+              : "border-red-200 bg-red-50 text-red-600"
+          }`}
+        >
+          <span>{error}</span>
+
+          <button
+            type="button"
+            onClick={() => setError("")}
+            className="font-semibold"
+          >
+            Dismiss
+          </button>
         </div>
       )}
 
-      {/* SEARCH AND REFRESH */}
+      {/* Search and Refresh */}
       <div className="flex items-center justify-between gap-3">
-        <div className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 sm:max-w-sm">
-          <Search size={18} className="text-slate-400" />
+
+        {/* Search */}
+        <div
+          className={`flex w-full items-center gap-3 rounded-xl border px-4 py-3 sm:max-w-sm ${cardStyle}`}
+        >
+          <Search size={18} className={mutedStyle} />
 
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search members..."
-            className="w-full min-w-0 appearance-none border-0 !bg-transparent p-0 text-sm text-white shadow-none outline-none placeholder:text-slate-400 focus:!bg-transparent focus:ring-0"
+            className={`w-full min-w-0 appearance-none border-0 !bg-transparent p-0 text-sm shadow-none outline-none focus:!bg-transparent focus:ring-0 ${inputStyle}`}
           />
         </div>
 
+        {/* Refresh */}
         <button
           type="button"
           onClick={fetchMembers}
           disabled={loading || !!deletingId}
-          className="rounded-lg border border-slate-200 p-3 hover:bg-slate-50 disabled:opacity-50"
+          className={`rounded-lg border p-3 transition disabled:cursor-not-allowed disabled:opacity-50 ${
+            isDark
+              ? "border-slate-700 bg-[#202433] text-slate-300 hover:bg-slate-700"
+              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
+          }`}
           title="Refresh members"
         >
           <RefreshCw
@@ -197,98 +272,126 @@ export const Members = () => {
         </button>
       </div>
 
-      {/* MEMBER COUNT */}
-      <div className="flex items-center gap-2 text-sm text-slate-500">
+      {/* Member Count */}
+      <div className={`flex items-center gap-2 text-sm ${mutedStyle}`}>
         <Users size={17} />
 
         <span>
-          {loading ? "Loading..." : `${members.length} members`}
+          {loading ? "Loading members..." : `${members.length} members`}
         </span>
       </div>
 
-      {/* MEMBERS TABLE */}
-      <TableWrapper
-        headers={["Member", "Email", "Role", "Status", "Action"]}
-      >
-        {loading ? (
-          <tr>
-            <td colSpan={5} className="px-5 py-8 text-center">
-              Loading members...
-            </td>
-          </tr>
-        ) : filteredMembers.length === 0 ? (
-          <tr>
-            <td
-              colSpan={5}
-              className="px-5 py-8 text-center text-slate-500"
-            >
-              {search
-                ? "No matching members found."
-                : "No organization members found."}
-            </td>
-          </tr>
-        ) : (
-          filteredMembers.map((member) => (
-            <tr key={member._id}>
-              {/* MEMBER */}
-              <td className="px-5 py-4 text-sm font-semibold text-slate-800">
-                {member.user?.name || "Unknown User"}
-              </td>
-
-              {/* EMAIL */}
-              <td className="px-5 py-4 text-sm text-slate-600">
-                {member.user?.email || "No email"}
-              </td>
-
-              {/* ROLE */}
-              <td className="px-5 py-4 text-sm text-slate-600">
-                {formatRole(member.role)}
-              </td>
-
-              {/* STATUS */}
-              <td className="px-5 py-4">
-                <StatusBadge
-                  status={formatStatus(member.status)}
-                />
-              </td>
-
-              {/* ACTION */}
-              <td className="px-5 py-4">
-                <button
-                  type="button"
-                  onClick={() => handleRemoveMember(member)}
-                  disabled={
-                    deletingId === member._id ||
-                    member.role === "owner" ||
-                    !!deletingId
-                  }
-                  title={
-                    member.role === "owner"
-                      ? "Owner cannot be removed"
-                      : "Remove member"
-                  }
-                  className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  {deletingId === member._id ? (
-                    <RefreshCw
-                      size={17}
-                      className="animate-spin"
-                    />
-                  ) : (
-                    <Trash2 size={17} />
-                  )}
-
-                  <span>
-                    {deletingId === member._id
-                      ? "Removing..."
-                      : "Remove"}
-                  </span>
-                </button>
+      {/* Members Table */}
+      <div className={`overflow-hidden rounded-xl border ${cardStyle}`}>
+        <TableWrapper
+          headers={[
+            "Member",
+            "Email",
+            "Role",
+            "Status",
+            "Action",
+          ]}
+        >
+          {loading ? (
+            <tr>
+              <td
+                colSpan={5}
+                className={`px-5 py-8 text-center text-sm ${mutedStyle}`}
+              >
+                Loading members...
               </td>
             </tr>
-          ))
-        )}
-      </TableWrapper>
+          ) : filteredMembers.length === 0 ? (
+            <tr>
+              <td
+                colSpan={5}
+                className={`px-5 py-8 text-center text-sm ${mutedStyle}`}
+              >
+                {search
+                  ? "No matching members found."
+                  : "No organization members found."}
+              </td>
+            </tr>
+          ) : (
+            filteredMembers.map((member) => (
+              <tr
+                key={member._id}
+                className={`border-t transition-colors ${
+                  isDark
+                    ? "border-slate-700 hover:bg-slate-800/60"
+                    : "border-slate-100 hover:bg-slate-50"
+                }`}
+              >
+                {/* Member */}
+                <td
+                  className={`px-5 py-4 text-sm font-semibold ${headingStyle}`}
+                >
+                  {member.user?.name || "Unknown User"}
+                </td>
+
+                {/* Email */}
+                <td
+                  className={`px-5 py-4 text-sm ${descriptionStyle}`}
+                >
+                  {member.user?.email || "No email"}
+                </td>
+
+                {/* Role */}
+                <td
+                  className={`px-5 py-4 text-sm ${descriptionStyle}`}
+                >
+                  {formatRole(member.role)}
+                </td>
+
+                {/* Status */}
+                <td className="px-5 py-4">
+                  <StatusBadge
+                    status={formatStatus(member.status)}
+                  />
+                </td>
+
+                {/* Action */}
+                <td className="px-5 py-4">
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveMember(member)}
+                    disabled={
+                      deletingId === member._id ||
+                      member.role === "owner" ||
+                      !!deletingId
+                    }
+                    title={
+                      member.role === "owner"
+                        ? "Owner cannot be removed"
+                        : "Remove member"
+                    }
+                    className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                      isDark
+                        ? "text-red-400 hover:bg-red-500/10"
+                        : "text-red-600 hover:bg-red-50"
+                    }`}
+                  >
+                    {deletingId === member._id ? (
+                      <RefreshCw
+                        size={17}
+                        className="animate-spin"
+                      />
+                    ) : (
+                      <Trash2 size={17} />
+                    )}
+
+                    <span>
+                      {deletingId === member._id
+                        ? "Removing..."
+                        : "Remove"}
+                    </span>
+                  </button>
+                </td>
+              </tr>
+            ))
+          )}
+        </TableWrapper>
+      </div>
     </div>
   );
 };

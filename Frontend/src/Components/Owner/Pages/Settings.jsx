@@ -1,78 +1,130 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
+
 import {
   Settings as SettingsIcon,
   Building2,
   RefreshCw,
 } from "lucide-react";
 
+import { useTheme } from "../../../Context/ThemeContext";
+
 import PageHeader from "../Components/PageHeader";
+
 import {
   getOrganizationDetails,
   updateOrganizationDetails,
 } from "../../../Services/OwnerServices";
 
+const INITIAL_FORM = {
+  name: "",
+  description: "",
+  timezone: "UTC",
+};
+
+const TIMEZONES = [
+  "UTC",
+  "Asia/Kolkata",
+  "Asia/Dubai",
+  "Asia/Singapore",
+  "Asia/Tokyo",
+  "Europe/London",
+  "Europe/Paris",
+  "America/New_York",
+  "America/Los_Angeles",
+];
+
 export const Settings = () => {
   const { organizationId } = useOutletContext();
+  const { theme } = useTheme();
 
-  const [formData, setFormData] = useState({
-    name: "",
-    description: "",
-    timezone: "UTC",
-  });
+  const isDark = theme === "dark";
+
+  const [formData, setFormData] = useState(INITIAL_FORM);
+  const [originalData, setOriginalData] = useState(INITIAL_FORM);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const timezones = [
-    "UTC",
-    "Asia/Kolkata",
-    "Asia/Dubai",
-    "Asia/Singapore",
-    "Asia/Tokyo",
-    "Europe/London",
-    "Europe/Paris",
-    "America/New_York",
-    "America/Los_Angeles",
-  ];
+  // Theme styles
+  const pageStyle = isDark
+    ? "bg-[#171923] text-slate-100"
+    : "bg-[#f7f8fc] text-slate-900";
 
-  // FETCH ORGANIZATION DETAILS
-  const fetchOrganization = async () => {
+  const cardStyle = isDark
+    ? "border-slate-700 bg-[#202433]"
+    : "border-slate-200 bg-white";
+
+  const headingStyle = isDark
+    ? "text-slate-100"
+    : "text-slate-900";
+
+  const descriptionStyle = isDark
+    ? "text-slate-400"
+    : "text-slate-500";
+
+  const labelStyle = isDark
+    ? "text-slate-300"
+    : "text-slate-700";
+
+  const fieldStyle = isDark
+    ? "border-slate-700 bg-[#171923] text-slate-100 placeholder:text-slate-500"
+    : "border-slate-200 bg-white text-slate-800 placeholder:text-slate-400";
+
+  // Fetch organization details
+  const fetchOrganization = useCallback(async () => {
+    if (!organizationId) {
+      setError("Organization ID is missing.");
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       setError("");
+      setSuccess("");
 
       const response = await getOrganizationDetails(organizationId);
-      const organization = response?.organization;
+
+      const organization =
+        response?.organization ||
+        response?.data?.organization ||
+        response?.data;
 
       if (!organization) {
         throw new Error("Organization details not found.");
       }
 
-      setFormData({
+      const fetchedData = {
         name: organization.name || "",
         description: organization.description || "",
         timezone: organization.timezone || "UTC",
-      });
+      };
+
+      setFormData(fetchedData);
+      setOriginalData(fetchedData);
     } catch (err) {
+      console.error("Fetch Organization Error:", err);
+
       setError(
-        err.response?.data?.message ||
-          err.message ||
-          "Failed to fetch organization details."
+        err?.response?.data?.message ||
+        err?.message ||
+        "Failed to fetch organization details."
       );
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    if (organizationId) fetchOrganization();
   }, [organizationId]);
 
-  // HANDLE INPUT CHANGES
+  useEffect(() => {
+    fetchOrganization();
+  }, [fetchOrganization]);
+
+  // Handle input changes
   const handleChange = (event) => {
     const { name, value } = event.target;
 
@@ -85,21 +137,31 @@ export const Settings = () => {
     setError("");
   };
 
-  // UPDATE ORGANIZATION
+  // Reset form to last fetched values
+  const handleReset = () => {
+    setFormData(originalData);
+    setError("");
+    setSuccess("");
+  };
+
+  // Update organization
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    if (!formData.name.trim()) {
+    const trimmedName = formData.name.trim();
+    const trimmedDescription = formData.description.trim();
+
+    if (!trimmedName) {
       setError("Organization name is required.");
       return;
     }
 
-    if (formData.name.trim().length > 160) {
+    if (trimmedName.length > 160) {
       setError("Organization name cannot exceed 160 characters.");
       return;
     }
 
-    if (formData.description.length > 500) {
+    if (trimmedDescription.length > 500) {
       setError("Description cannot exceed 500 characters.");
       return;
     }
@@ -109,38 +171,55 @@ export const Settings = () => {
       setError("");
       setSuccess("");
 
-      const response = await updateOrganizationDetails(organizationId, {
-        name: formData.name.trim(),
-        description: formData.description.trim(),
+      const payload = {
+        name: trimmedName,
+        description: trimmedDescription,
         timezone: formData.timezone,
-      });
+      };
 
-      const updatedOrganization = response?.organization;
+      const response = await updateOrganizationDetails(
+        organizationId,
+        payload
+      );
 
-      if (updatedOrganization) {
-        setFormData({
-          name: updatedOrganization.name || "",
-          description: updatedOrganization.description || "",
-          timezone: updatedOrganization.timezone || "UTC",
-        });
-      }
+      const updatedOrganization =
+        response?.organization ||
+        response?.data?.organization;
+
+      const updatedData = {
+        name: updatedOrganization?.name ?? payload.name,
+        description:
+          updatedOrganization?.description ?? payload.description,
+        timezone:
+          updatedOrganization?.timezone ?? payload.timezone,
+      };
+
+      setFormData(updatedData);
+      setOriginalData(updatedData);
 
       setSuccess(
-        response?.message || "Organization updated successfully."
+        response?.message ||
+        "Organization updated successfully."
       );
     } catch (err) {
+      console.error("Update Organization Error:", err);
+
       setError(
-        err.response?.data?.message ||
-          "Failed to update organization."
+        err?.response?.data?.message ||
+        err?.message ||
+        "Failed to update organization."
       );
     } finally {
       setSaving(false);
     }
   };
 
+  // Loading
   if (loading) {
     return (
-      <div className="flex min-h-60 items-center justify-center">
+      <div
+        className={`flex min-h-60 items-center justify-center ${pageStyle}`}
+      >
         <RefreshCw
           size={28}
           className="animate-spin text-purple-600"
@@ -150,44 +229,79 @@ export const Settings = () => {
   }
 
   return (
-    <div className="space-y-6 px-4 py-4">
+    <div
+      className={`min-h-screen space-y-6 px-4 py-4 transition-colors duration-300 ${pageStyle}`}
+    >
+      {/* Page Header */}
       <PageHeader
         title="Organization Settings"
         description="Manage your organization details and preferences."
       />
 
-      <div className="max-w-3xl rounded-2xl border border-slate-200 bg-white p-6">
+      {/* Settings Card */}
+      <div
+        className={`w-full max-w-3xl rounded-2xl border p-5 shadow-sm sm:p-6 ${cardStyle}`}
+      >
+        {/* Card Header */}
         <div className="mb-6 flex items-center gap-3">
-          <Building2 className="text-purple-600" size={24} />
+          <div
+            className={`flex h-11 w-11 items-center justify-center rounded-xl ${
+              isDark
+                ? "bg-purple-500/15"
+                : "bg-purple-50"
+            }`}
+          >
+            <Building2
+              className="text-purple-600"
+              size={24}
+            />
+          </div>
 
           <div>
-            <h2 className="text-lg font-bold text-slate-900">
+            <h2 className={`text-lg font-bold ${headingStyle}`}>
               General Information
             </h2>
-            <p className="text-sm text-slate-500">
+
+            <p className={`text-sm ${descriptionStyle}`}>
               Update your organization's basic information.
             </p>
           </div>
         </div>
 
+        {/* Error Message */}
         {error && (
-          <div className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <div
+            className={`mb-5 rounded-xl border p-4 text-sm ${
+              isDark
+                ? "border-red-900/60 bg-red-950/40 text-red-300"
+                : "border-red-200 bg-red-50 text-red-700"
+            }`}
+          >
             {error}
           </div>
         )}
 
+        {/* Success Message */}
         {success && (
-          <div className="mb-5 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700">
+          <div
+            className={`mb-5 rounded-xl border p-4 text-sm ${
+              isDark
+                ? "border-green-900/60 bg-green-950/40 text-green-300"
+                : "border-green-200 bg-green-50 text-green-700"
+            }`}
+          >
             {success}
           </div>
         )}
 
+        {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-5">
-          {/* ORGANIZATION NAME */}
+
+          {/* Organization Name */}
           <div>
             <label
               htmlFor="organization-name"
-              className="mb-2 block text-sm font-semibold text-slate-700"
+              className={`mb-2 block text-sm font-semibold ${labelStyle}`}
             >
               Organization Name
             </label>
@@ -201,19 +315,19 @@ export const Settings = () => {
               maxLength={160}
               required
               placeholder="Enter organization name"
-              className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-100"
+              className={`w-full rounded-xl border px-4 py-3 text-sm outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 ${fieldStyle}`}
             />
 
-            <p className="mt-1 text-right text-xs text-slate-400">
+            <p className={`mt-1 text-right text-xs ${descriptionStyle}`}>
               {formData.name.length}/160
             </p>
           </div>
 
-          {/* DESCRIPTION */}
+          {/* Description */}
           <div>
             <label
               htmlFor="organization-description"
-              className="mb-2 block text-sm font-semibold text-slate-700"
+              className={`mb-2 block text-sm font-semibold ${labelStyle}`}
             >
               Description
             </label>
@@ -226,19 +340,19 @@ export const Settings = () => {
               rows={4}
               maxLength={500}
               placeholder="Describe your organization..."
-              className="w-full resize-none rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-100"
+              className={`w-full resize-none rounded-xl border px-4 py-3 text-sm outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 ${fieldStyle}`}
             />
 
-            <p className="mt-1 text-right text-xs text-slate-400">
+            <p className={`mt-1 text-right text-xs ${descriptionStyle}`}>
               {formData.description.length}/500
             </p>
           </div>
 
-          {/* TIMEZONE */}
+          {/* Timezone */}
           <div>
             <label
               htmlFor="organization-timezone"
-              className="mb-2 block text-sm font-semibold text-slate-700"
+              className={`mb-2 block text-sm font-semibold ${labelStyle}`}
             >
               Timezone
             </label>
@@ -248,15 +362,15 @@ export const Settings = () => {
               name="timezone"
               value={formData.timezone}
               onChange={handleChange}
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-100"
+              className={`w-full rounded-xl border px-4 py-3 text-sm outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 ${fieldStyle}`}
             >
-              {!timezones.includes(formData.timezone) && (
+              {!TIMEZONES.includes(formData.timezone) && (
                 <option value={formData.timezone}>
                   {formData.timezone}
                 </option>
               )}
 
-              {timezones.map((timezone) => (
+              {TIMEZONES.map((timezone) => (
                 <option key={timezone} value={timezone}>
                   {timezone}
                 </option>
@@ -264,7 +378,7 @@ export const Settings = () => {
             </select>
           </div>
 
-          {/* SAVE BUTTON */}
+          {/* Buttons */}
           <div className="flex flex-wrap gap-3 pt-2">
             <button
               type="submit"
@@ -272,7 +386,10 @@ export const Settings = () => {
               className="flex items-center gap-2 rounded-xl bg-purple-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {saving ? (
-                <RefreshCw size={17} className="animate-spin" />
+                <RefreshCw
+                  size={17}
+                  className="animate-spin"
+                />
               ) : (
                 <SettingsIcon size={17} />
               )}
@@ -282,11 +399,29 @@ export const Settings = () => {
 
             <button
               type="button"
-              onClick={fetchOrganization}
+              onClick={handleReset}
               disabled={saving}
-              className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+              className={`rounded-xl border px-5 py-3 text-sm font-semibold transition disabled:opacity-50 ${
+                isDark
+                  ? "border-slate-700 text-slate-300 hover:bg-slate-700"
+                  : "border-slate-200 text-slate-600 hover:bg-slate-50"
+              }`}
             >
               Reset
+            </button>
+
+            <button
+              type="button"
+              onClick={fetchOrganization}
+              disabled={saving}
+              className={`flex items-center gap-2 rounded-xl border px-5 py-3 text-sm font-semibold transition disabled:opacity-50 ${
+                isDark
+                  ? "border-slate-700 text-slate-300 hover:bg-slate-700"
+                  : "border-slate-200 text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              <RefreshCw size={16} />
+              Reload
             </button>
           </div>
         </form>

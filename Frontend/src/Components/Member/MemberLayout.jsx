@@ -136,7 +136,7 @@ export const MemberLayout = () => {
   // ================= UI =================
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden bg-slate-50">
+    <div className="flex h-dvh w-full overflow-hidden bg-slate-50 dark:bg-slate-950">
 
       {/* ================= DESKTOP SIDEBAR ================= */}
 
@@ -186,11 +186,19 @@ export const MemberLayout = () => {
 
       {/* ================= MAIN CONTENT ================= */}
 
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col overflow-visible">
 
         {/* ================= TOPBAR ================= */}
 
-        <header className="flex min-h-[72px] w-full shrink-0 items-center overflow-hidden border-b border-slate-200 bg-white">
+        <header className="
+  relative z-50
+  flex min-h-[72px] w-full shrink-0
+  items-center
+  overflow-visible
+  border-b border-slate-200
+  bg-white
+  dark:border-slate-800 dark:bg-slate-950
+">
 
           {/* MOBILE HAMBURGER */}
 
@@ -218,7 +226,7 @@ export const MemberLayout = () => {
 
           {/* EXISTING TOPBAR */}
 
-          <div className="hidden min-w-0 flex-1 md:block">
+          <div className="relative hidden min-w-0 flex-1 overflow-visible md:block">
             <Topbar
               role="member"
               teamName={teamName}
@@ -228,7 +236,7 @@ export const MemberLayout = () => {
 
           {/* MOBILE TOPBAR */}
 
-          <div className="min-w-0 shrink-0 md:hidden">
+          <div className="relative min-w-0 shrink-0 overflow-visible md:hidden">
             <Topbar
               role="member"
               teamName={teamName}

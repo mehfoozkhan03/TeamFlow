@@ -1,6 +1,6 @@
 
-import { useEffect, useState } from "react";
-import { useParams, useNavigate, useOutletContext } from "react-router-dom";
+import { useEffect, useState, useCallback } from "react";
+import { useNavigate, useOutletContext } from "react-router-dom";
 
 import {
   Users,
@@ -11,27 +11,62 @@ import {
   Check,
   X,
   CalendarDays,
+  RefreshCw,
 } from "lucide-react";
 
+import { useTheme } from "../../../Context/ThemeContext";
+
 import PageHeader from "../Components/PageHeader";
-import { getOrganizationTeams } from "../../../Services/TeamServices";
 import CreateTeamModal from "../../../Components/Modals/CreateTeamModal";
 
+import { getOrganizationTeams } from "../../../Services/TeamServices";
 
 export const Teams = () => {
   const { organizationId } = useOutletContext();
   const navigate = useNavigate();
+  const { theme } = useTheme();
+
+  const isDark = theme === "dark";
 
   const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
   const [createTeamOpen, setCreateTeamOpen] = useState(false);
   const [activeMenu, setActiveMenu] = useState(null);
   const [selectedTeam, setSelectedTeam] = useState(null);
   const [copied, setCopied] = useState(false);
 
+  // Theme styles
+  const pageStyle = isDark
+    ? "bg-[#171923] text-slate-100"
+    : "bg-[#f7f8fc] text-slate-900";
+
+  const cardStyle = isDark
+    ? "border-slate-700 bg-[#202433]"
+    : "border-slate-200 bg-white";
+
+  const headingStyle = isDark
+    ? "text-slate-100"
+    : "text-slate-900";
+
+  const descriptionStyle = isDark
+    ? "text-slate-400"
+    : "text-slate-500";
+
+  const mutedStyle = isDark
+    ? "text-slate-400"
+    : "text-slate-500";
+
   // Fetch organization teams
-  const fetchTeams = async () => {
+  const fetchTeams = useCallback(async () => {
+    if (!organizationId) {
+      setTeams([]);
+      setError("Organization ID is missing.");
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       setError("");
@@ -40,28 +75,41 @@ export const Teams = () => {
 
       console.log("Teams API Response:", response);
 
-      setTeams(response.teams || []);
-    } catch (error) {
-      console.error("Fetch Teams Error:", error);
+      const teamList = Array.isArray(response)
+        ? response
+        : Array.isArray(response?.teams)
+          ? response.teams
+          : Array.isArray(response?.data?.teams)
+            ? response.data.teams
+            : Array.isArray(response?.data)
+              ? response.data
+              : [];
+
+      setTeams(teamList);
+    } catch (err) {
+      console.error("Fetch Teams Error:", err);
 
       setError(
-        error.response?.data?.message || "Failed to load teams."
+        err?.response?.data?.message ||
+        err?.response?.data?.msg ||
+        err?.message ||
+        "Failed to load teams."
       );
+
+      setTeams([]);
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    if (organizationId) {
-      fetchTeams();
-    }
   }, [organizationId]);
 
-  // Create team navigation
+  useEffect(() => {
+    fetchTeams();
+  }, [fetchTeams]);
+
+  // Create team
   const handleCreateTeam = () => {
-  setCreateTeamOpen(true);
-};
+    setCreateTeamOpen(true);
+  };
 
   // Open invitation code
   const handleViewCode = (team) => {
@@ -75,20 +123,22 @@ export const Teams = () => {
     if (!selectedTeam?.inviteCode) return;
 
     try {
-      await navigator.clipboard.writeText(
-        selectedTeam.inviteCode
-      );
-
+      await navigator.clipboard.writeText(selectedTeam.inviteCode);
       setCopied(true);
 
-      setTimeout(() => setCopied(false), 2000);
-    } catch (error) {
-      console.error("Copy Invitation Code Error:", error);
+      setTimeout(() => {
+        setCopied(false);
+      }, 2000);
+    } catch (err) {
+      console.error("Copy Invitation Code Error:", err);
     }
   };
 
   return (
-    <div className="py-3 px-4">
+    <div
+      className={`min-h-screen px-4 py-4 transition-colors duration-300 ${pageStyle}`}
+    >
+      {/* Page Header */}
       <PageHeader
         title="Teams"
         description="Manage teams and their assigned leaders."
@@ -96,42 +146,99 @@ export const Teams = () => {
         onAction={handleCreateTeam}
       />
 
+      {/* Refresh and status */}
+      <div className="mb-5 flex justify-end">
+        <button
+          type="button"
+          onClick={fetchTeams}
+          disabled={loading}
+          className={`flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
+            isDark
+              ? "border-slate-700 bg-[#202433] text-slate-300 hover:bg-slate-700"
+              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
+          }`}
+        >
+          <RefreshCw
+            size={16}
+            className={loading ? "animate-spin" : ""}
+          />
+          Refresh
+        </button>
+      </div>
+
+      {/* Loading */}
       {loading ? (
-        <div className="py-12 text-center text-slate-500">
+        <div
+          className={`rounded-2xl border py-12 text-center text-sm ${cardStyle} ${mutedStyle}`}
+        >
           Loading teams...
         </div>
       ) : error ? (
-        <div className="py-12 text-center text-red-500">
-          {error}
+        /* Error */
+        <div
+          className={`rounded-xl border p-5 text-center ${
+            isDark
+              ? "border-red-900/60 bg-red-950/30 text-red-300"
+              : "border-red-200 bg-red-50 text-red-600"
+          }`}
+        >
+          <p className="text-sm">{error}</p>
+
+          <button
+            type="button"
+            onClick={fetchTeams}
+            className="mt-3 text-sm font-semibold underline"
+          >
+            Retry
+          </button>
         </div>
       ) : teams.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center">
+        /* Empty State */
+        <div
+          className={`rounded-2xl border border-dashed py-16 text-center ${cardStyle}`}
+        >
           <Users
             size={35}
-            className="mx-auto mb-3 text-slate-400"
+            className={`mx-auto mb-3 ${mutedStyle}`}
           />
 
-          <h3 className="font-semibold text-slate-800">
+          <h3 className={`font-semibold ${headingStyle}`}>
             No teams found
           </h3>
 
-          <p className="mt-2 text-sm text-slate-500">
+          <p className={`mt-2 text-sm ${descriptionStyle}`}>
             Create your first team to start collaborating.
           </p>
+
+          <button
+            type="button"
+            onClick={handleCreateTeam}
+            className="mt-5 rounded-lg bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-purple-700"
+          >
+            Create Team
+          </button>
         </div>
       ) : (
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        /* Teams Grid */
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {teams.map((team) => (
             <div
               key={team._id}
-              className="rounded-2xl border border-slate-200 bg-white p-6 transition hover:shadow-md"
+              className={`rounded-2xl border p-6 transition duration-200 hover:-translate-y-0.5 hover:shadow-md ${cardStyle}`}
             >
-              {/* Header */}
+              {/* Card Header */}
               <div className="flex items-center justify-between">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-purple-50 text-purple-600">
+                <div
+                  className={`flex h-12 w-12 items-center justify-center rounded-xl ${
+                    isDark
+                      ? "bg-purple-500/15 text-purple-400"
+                      : "bg-purple-50 text-purple-600"
+                  }`}
+                >
                   <Users size={23} />
                 </div>
 
+                {/* Menu */}
                 <div className="relative">
                   <button
                     type="button"
@@ -141,17 +248,27 @@ export const Teams = () => {
                         activeMenu === team._id ? null : team._id
                       )
                     }
-                    className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
+                    className={`rounded-lg p-2 transition ${
+                      isDark
+                        ? "text-slate-400 hover:bg-slate-700"
+                        : "text-slate-500 hover:bg-slate-100"
+                    }`}
                   >
                     <MoreHorizontal size={20} />
                   </button>
 
                   {activeMenu === team._id && (
-                    <div className="absolute right-0 top-10 z-30 w-56 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+                    <div
+                      className={`absolute right-0 top-10 z-30 w-56 rounded-xl border p-2 shadow-xl ${cardStyle}`}
+                    >
                       <button
                         type="button"
                         onClick={() => handleViewCode(team)}
-                        className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm font-medium text-slate-700 hover:bg-purple-50 hover:text-purple-600"
+                        className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm font-medium transition ${
+                          isDark
+                            ? "text-slate-300 hover:bg-purple-500/15 hover:text-purple-400"
+                            : "text-slate-700 hover:bg-purple-50 hover:text-purple-600"
+                        }`}
                       >
                         <Copy size={17} />
                         View Invitation Code
@@ -160,14 +277,14 @@ export const Teams = () => {
                   )}
                 </div>
               </div>
-                    
-              {/* Team name */}
-              <h2 className="mt-5 font-bold text-slate-900">
-                {team.teamName}
+
+              {/* Team Name */}
+              <h2 className={`mt-5 font-bold ${headingStyle}`}>
+                {team.teamName || "Unnamed Team"}
               </h2>
 
               {/* Description */}
-              <p className="mt-1 text-sm text-slate-500">
+              <p className={`mt-1 text-sm ${descriptionStyle}`}>
                 {team.description || "No description available"}
               </p>
 
@@ -175,11 +292,13 @@ export const Teams = () => {
               <div className="mt-4 flex items-center gap-2">
                 <Crown size={17} className="text-amber-500" />
 
-                <span className="text-sm text-slate-500">
+                <span className={`text-sm ${mutedStyle}`}>
                   Leader:
                 </span>
 
-                <span className="text-sm font-semibold text-slate-800">
+                <span
+                  className={`text-sm font-semibold ${headingStyle}`}
+                >
                   {team.leader?.name || "Not assigned"}
                 </span>
               </div>
@@ -191,18 +310,24 @@ export const Teams = () => {
                   className="text-purple-500"
                 />
 
-                <span className="text-sm text-slate-600">
+                <span className={`text-sm ${descriptionStyle}`}>
                   {team.projectName || "No project assigned"}
                 </span>
               </div>
 
               {/* Footer */}
-              <div className="mt-5 flex justify-between border-t border-slate-100 pt-4 text-sm">
-                <span className="text-slate-500">
+              <div
+                className={`mt-5 flex justify-between border-t pt-4 text-sm ${
+                  isDark
+                    ? "border-slate-700"
+                    : "border-slate-100"
+                }`}
+              >
+                <span className={mutedStyle}>
                   {team.members?.length || 0} Members
                 </span>
 
-                <span className="font-semibold text-purple-600">
+                <span className="font-semibold text-purple-500">
                   Team
                 </span>
               </div>
@@ -210,34 +335,44 @@ export const Teams = () => {
           ))}
         </div>
       )}
-        <CreateTeamModal
-      isOpen={createTeamOpen}
-      onClose={() => setCreateTeamOpen(false)}
-      organizationId={organizationId}
-      onSuccess={async (team) => {
-        console.log("Team created:", team);
-        await fetchTeams();
-      }}
-    />
+
+      {/* Create Team Modal */}
+      <CreateTeamModal
+        isOpen={createTeamOpen}
+        onClose={() => setCreateTeamOpen(false)}
+        organizationId={organizationId}
+        onSuccess={async (team) => {
+          console.log("Team created:", team);
+          setCreateTeamOpen(false);
+          await fetchTeams();
+        }}
+      />
 
       {/* Invitation Code Modal */}
       {selectedTeam && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) {
               setSelectedTeam(null);
             }
           }}
         >
-          <div className="w-full max-w-md rounded-2xl bg-white p-7 shadow-2xl">
+          <div
+            className={`w-full max-w-md rounded-2xl border p-7 shadow-2xl ${
+              isDark
+                ? "border-slate-700 bg-[#202433]"
+                : "border-slate-200 bg-white"
+            }`}
+          >
+            {/* Modal Header */}
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-xl font-bold text-slate-900">
+                <h2 className={`text-xl font-bold ${headingStyle}`}>
                   Team Invitation
                 </h2>
 
-                <p className="mt-1 text-sm text-slate-500">
+                <p className={`mt-1 text-sm ${descriptionStyle}`}>
                   {selectedTeam.teamName}
                 </p>
               </div>
@@ -245,27 +380,44 @@ export const Teams = () => {
               <button
                 type="button"
                 onClick={() => setSelectedTeam(null)}
-                className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
+                className={`rounded-lg p-2 transition ${
+                  isDark
+                    ? "text-slate-400 hover:bg-slate-700"
+                    : "text-slate-500 hover:bg-slate-100"
+                }`}
               >
                 <X size={20} />
               </button>
             </div>
 
+            {/* Invitation Code */}
             <div className="mt-7">
-              <label className="text-xs font-bold tracking-wider text-purple-600">
+              <label className="text-xs font-bold tracking-wider text-purple-500">
                 INVITATION CODE
               </label>
 
               {selectedTeam.inviteCode ? (
-                <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-purple-200 bg-purple-50 p-4">
-                  <span className="break-all font-mono text-2xl font-bold tracking-wider text-purple-700">
+                <div
+                  className={`mt-3 flex items-center justify-between gap-3 rounded-xl border p-4 ${
+                    isDark
+                      ? "border-purple-500/30 bg-purple-500/10"
+                      : "border-purple-200 bg-purple-50"
+                  }`}
+                >
+                  <span
+                    className={`break-all font-mono text-2xl font-bold tracking-wider ${
+                      isDark
+                        ? "text-purple-300"
+                        : "text-purple-700"
+                    }`}
+                  >
                     {selectedTeam.inviteCode}
                   </span>
 
                   <button
                     type="button"
                     onClick={handleCopyCode}
-                    className="flex shrink-0 items-center gap-2 rounded-lg bg-purple-600 px-3 py-2 text-sm font-semibold text-white hover:bg-purple-700"
+                    className="flex shrink-0 items-center gap-2 rounded-lg bg-purple-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-purple-700"
                   >
                     {copied ? (
                       <>
@@ -281,14 +433,23 @@ export const Teams = () => {
                   </button>
                 </div>
               ) : (
-                <p className="mt-3 rounded-lg bg-red-50 p-4 text-sm text-red-600">
+                <p
+                  className={`mt-3 rounded-lg p-4 text-sm ${
+                    isDark
+                      ? "bg-red-950/40 text-red-300"
+                      : "bg-red-50 text-red-600"
+                  }`}
+                >
                   Invitation code is missing from the API response.
                 </p>
               )}
             </div>
 
+            {/* Expiry Date */}
             {selectedTeam.inviteExpiresAt && (
-              <div className="mt-5 flex items-center gap-2 text-sm text-slate-500">
+              <div
+                className={`mt-5 flex flex-wrap items-center gap-2 text-sm ${descriptionStyle}`}
+              >
                 <CalendarDays
                   size={17}
                   className="text-purple-500"
@@ -296,7 +457,7 @@ export const Teams = () => {
 
                 Expires on:
 
-                <span className="font-semibold text-slate-800">
+                <span className={`font-semibold ${headingStyle}`}>
                   {new Date(
                     selectedTeam.inviteExpiresAt
                   ).toLocaleDateString("en-IN")}
@@ -304,10 +465,15 @@ export const Teams = () => {
               </div>
             )}
 
+            {/* Modal Footer */}
             <button
               type="button"
               onClick={() => setSelectedTeam(null)}
-              className="mt-7 w-full rounded-xl bg-slate-900 px-5 py-3 font-semibold text-white hover:bg-slate-800"
+              className={`mt-7 w-full rounded-xl px-5 py-3 font-semibold transition ${
+                isDark
+                  ? "bg-slate-100 text-slate-900 hover:bg-white"
+                  : "bg-slate-900 text-white hover:bg-slate-800"
+              }`}
             >
               Done
             </button>

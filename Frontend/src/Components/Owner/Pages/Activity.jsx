@@ -1,6 +1,7 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
+
 import {
   Activity as ActivityIcon,
   FolderKanban,
@@ -12,64 +13,128 @@ import {
   Bell,
 } from "lucide-react";
 
+import { useTheme } from "../../../Context/ThemeContext";
+
 import PageHeader from "../Components/PageHeader";
+
 import { getOwnerActivities } from "../../../Services/OwnerServices";
 
 export const Activity = () => {
   const { organizationId } = useOutletContext();
+  const { theme } = useTheme();
+
+  const isDark = theme === "dark";
 
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Fetch organization activities
-  const fetchActivities = async () => {
+  // ================= THEME STYLES =================
+
+  const pageStyle = isDark
+    ? "bg-[#171923] text-slate-100"
+    : "bg-[#f7f8fc] text-slate-900";
+
+  const cardStyle = isDark
+    ? "border-slate-700 bg-[#202433]"
+    : "border-slate-200 bg-white";
+
+  const headingStyle = isDark
+    ? "text-slate-100"
+    : "text-slate-800";
+
+  const descriptionStyle = isDark
+    ? "text-slate-400"
+    : "text-slate-500";
+
+  const mutedStyle = isDark
+    ? "text-slate-500"
+    : "text-slate-400";
+
+  // ================= FETCH ACTIVITIES =================
+
+  const fetchActivities = useCallback(async () => {
+    if (!organizationId) {
+      setActivities([]);
+      setError("Organization ID is missing.");
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       setError("");
 
       const response = await getOwnerActivities(organizationId);
 
-      setActivities(response?.data || []);
-    } catch (error) {
+      console.log("Organization Activities:", response);
+
+      const activityList = Array.isArray(response)
+        ? response
+        : Array.isArray(response?.activities)
+          ? response.activities
+          : Array.isArray(response?.data?.activities)
+            ? response.data.activities
+            : Array.isArray(response?.data)
+              ? response.data
+              : [];
+
+      setActivities(activityList);
+    } catch (err) {
+      console.error("Fetch Activities Error:", err);
+
       setError(
-        error.response?.data?.message ||
-          "Unable to fetch organization activities"
+        err?.response?.data?.message ||
+        err?.response?.data?.msg ||
+        err?.message ||
+        "Unable to fetch organization activities."
       );
+
+      setActivities([]);
     } finally {
       setLoading(false);
     }
-  };
-
-  // Fetch activities when organization ID changes
-  useEffect(() => {
-    if (organizationId) {
-      fetchActivities();
-    }
   }, [organizationId]);
 
-  // Select icon based on activity type
+  // ================= INITIAL FETCH =================
+
+  useEffect(() => {
+    fetchActivities();
+  }, [fetchActivities]);
+
+  // ================= ACTIVITY ICON =================
+
   const getActivityIcon = (activity) => {
     const action = activity.action?.toLowerCase() || "";
     const entityType = activity.entityType?.toLowerCase() || "";
 
-    if (entityType === "project" || action.includes("project")) {
+    if (
+      entityType === "project" ||
+      action.includes("project")
+    ) {
       return FolderKanban;
     }
 
-    if (entityType === "task" || action.includes("task")) {
+    if (
+      entityType === "task" ||
+      action.includes("task")
+    ) {
       return CheckCircle;
     }
 
     if (
       entityType === "member" ||
       entityType === "invitation" ||
-      action.includes("member")
+      action.includes("member") ||
+      action.includes("invitation")
     ) {
       return Users;
     }
 
-    if (entityType === "comment" || action.includes("comment")) {
+    if (
+      entityType === "comment" ||
+      action.includes("comment")
+    ) {
       return MessageSquare;
     }
 
@@ -87,7 +152,8 @@ export const Activity = () => {
     return ActivityIcon;
   };
 
-  // Format activity date
+  // ================= ACTIVITY DATE =================
+
   const formatDate = (date) => {
     if (!date) return "Date unavailable";
 
@@ -106,46 +172,104 @@ export const Activity = () => {
     });
   };
 
+  // ================= UI =================
+
   return (
-    <div className="px-4 py-4">
+    <div
+      className={`min-h-screen px-4 py-4 transition-colors duration-300 ${pageStyle}`}
+    >
+      {/* PAGE HEADER */}
+
       <PageHeader
         title="Activity"
         description="Track important actions across your organization."
       />
 
-      {/* Refresh */}
+      {/* REFRESH BUTTON */}
+
       <div className="mb-5 flex justify-end">
         <button
+          type="button"
           onClick={fetchActivities}
           disabled={loading}
-          className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+          className={`flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
+            isDark
+              ? "border-slate-700 bg-[#202433] text-slate-300 hover:bg-slate-700"
+              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+          }`}
         >
           <RefreshCw
             size={16}
             className={loading ? "animate-spin" : ""}
           />
+
           Refresh
         </button>
       </div>
 
-      {/* Error */}
+      {/* ERROR MESSAGE */}
+
       {error && (
-        <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">
-          {error}
+        <div
+          className={`mb-5 flex items-center justify-between gap-3 rounded-xl border p-4 text-sm ${
+            isDark
+              ? "border-red-900/60 bg-red-950/40 text-red-300"
+              : "border-red-200 bg-red-50 text-red-600"
+          }`}
+        >
+          <span>{error}</span>
+
+          <button
+            type="button"
+            onClick={fetchActivities}
+            className="shrink-0 font-semibold underline"
+          >
+            Retry
+          </button>
         </div>
       )}
 
-      {/* Activity List */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6">
+      {/* ACTIVITY LIST */}
+
+      <div
+        className={`rounded-2xl border p-5 shadow-sm transition-colors duration-300 sm:p-6 ${cardStyle}`}
+      >
         {loading ? (
-          <div className="py-10 text-center text-sm text-slate-500">
+          <div
+            className={`flex flex-col items-center justify-center py-12 text-sm ${descriptionStyle}`}
+          >
+            <RefreshCw
+              size={24}
+              className="mb-3 animate-spin text-purple-600"
+            />
+
             Loading activities...
           </div>
         ) : activities.length === 0 ? (
-          <div className="py-10 text-center text-sm text-slate-500">
-            No activities found for this organization.
+          /* EMPTY STATE */
+
+          <div className="flex flex-col items-center justify-center py-12 text-center">
+            <div
+              className={`mb-4 flex h-14 w-14 items-center justify-center rounded-full ${
+                isDark
+                  ? "bg-purple-500/15 text-purple-400"
+                  : "bg-purple-50 text-purple-600"
+              }`}
+            >
+              <ActivityIcon size={26} />
+            </div>
+
+            <h3 className={`font-semibold ${headingStyle}`}>
+              No activities found
+            </h3>
+
+            <p className={`mt-2 text-sm ${descriptionStyle}`}>
+              No activities found for this organization.
+            </p>
           </div>
         ) : (
+          /* ACTIVITY ITEMS */
+
           <div className="space-y-7">
             {activities.map((item) => {
               const Icon = getActivityIcon(item);
@@ -155,20 +279,32 @@ export const Activity = () => {
                   key={item._id}
                   className="flex gap-4"
                 >
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-purple-50 text-purple-600">
+                  {/* Activity Icon */}
+
+                  <div
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
+                      isDark
+                        ? "bg-purple-500/15 text-purple-400"
+                        : "bg-purple-50 text-purple-600"
+                    }`}
+                  >
                     <Icon size={20} />
                   </div>
 
+                  {/* Activity Information */}
+
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-slate-800">
+                    <p
+                      className={`break-words text-sm font-semibold ${headingStyle}`}
+                    >
                       {item.summary || "Organization activity"}
                     </p>
 
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className={`mt-1 text-xs ${descriptionStyle}`}>
                       {item.actor?.name || "System"}
                     </p>
 
-                    <p className="mt-1 text-xs text-slate-400">
+                    <p className={`mt-1 text-xs ${mutedStyle}`}>
                       {formatDate(item.createdAt)}
                     </p>
                   </div>
