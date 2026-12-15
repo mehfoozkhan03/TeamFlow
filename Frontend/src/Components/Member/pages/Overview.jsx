@@ -26,6 +26,9 @@ import {
 
 import { useTheme } from "../../../Context/ThemeContext";
 
+// DashboardSkeleton is the default export from DashboardSkeleton.jsx.
+import DashboardSkeleton from "../../../ResuableComponents/DashboardSkeleton/DashboardSkeleton";
+
 const statusLabels = {
   todo: "To Do",
   in_progress: "In Progress",
@@ -105,10 +108,10 @@ export const MemberDashboard = () => {
   const navigate = useNavigate();
 
   const {
-  organizationId,
-  currentTeam,
-  memberUser,
-} = useOutletContext() || {};
+    organizationId,
+    currentTeam,
+    memberUser,
+  } = useOutletContext() || {};
 
   const { theme } = useTheme();
   const isDark = theme === "dark";
@@ -163,7 +166,9 @@ export const MemberDashboard = () => {
           ...task,
           id: task._id,
           statusLabel: statusLabels[task.status] || task.status,
-          projectName: getProjectName(task.project || task.projectId),
+          projectName: getProjectName(
+            task.project || task.projectId
+          ),
         }))
       );
 
@@ -181,7 +186,9 @@ export const MemberDashboard = () => {
       // A removed or inactive organization member must not see dashboard data.
       if (
         statusCode === 403 &&
-        message.toLowerCase().includes("active member of this organization")
+        message.toLowerCase().includes(
+          "active member of this organization"
+        )
       ) {
         setAccessDenied(true);
         setTasks([]);
@@ -206,6 +213,11 @@ export const MemberDashboard = () => {
   // Show the access-denied page instead of the organization dashboard.
   if (accessDenied) {
     return <OrganizationAccessDenied />;
+  }
+
+  // Show the overview skeleton while dashboard data is loading.
+  if (loading) {
+    return <DashboardSkeleton />;
   }
 
   // Calculate task statistics.
@@ -332,8 +344,12 @@ export const MemberDashboard = () => {
   const projectStats = projects.map((project) => {
     const projectTasks = tasks.filter(
       (task) =>
-        String(task.project?._id || task.projectId?._id || task.projectId || task.project) ===
-        String(project._id)
+        String(
+          task.project?._id ||
+          task.projectId?._id ||
+          task.projectId ||
+          task.project
+        ) === String(project._id)
     );
 
     const completedTasks = projectTasks.filter(
@@ -363,19 +379,19 @@ export const MemberDashboard = () => {
       }`}
     >
       <WelcomeBanner
-  user={memberUser}
-  teamName={currentTeam?.teamName}
-  organizationName={currentTeam?.organizationId?.name}
-  role={
-    currentTeam?.members?.find(
-      (member) =>
-        String(member.user?._id || member.user) ===
-        String(memberUser?._id)
-    )?.role === "leader"
-      ? "Team Leader"
-      : "Team Member"
-  }
-/>
+        user={memberUser}
+        teamName={currentTeam?.teamName}
+        organizationName={currentTeam?.organizationId?.name}
+        role={
+          currentTeam?.members?.find(
+            (member) =>
+              String(member.user?._id || member.user) ===
+              String(memberUser?._id)
+          )?.role === "leader"
+            ? "Team Leader"
+            : "Team Member"
+        }
+      />
 
       {error && (
         <div className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-600">
@@ -394,7 +410,7 @@ export const MemberDashboard = () => {
       <section className="grid grid-cols-4 gap-3.5 max-xl:grid-cols-2 max-sm:grid-cols-1">
         <StatisticCard
           title="Assigned to Me"
-          value={loading ? "..." : taskCounts.total}
+          value={taskCounts.total}
           subtitle="Total assigned tasks"
           icon={ClipboardList}
           tone="violet"
@@ -402,7 +418,7 @@ export const MemberDashboard = () => {
 
         <StatisticCard
           title="In Progress"
-          value={loading ? "..." : taskCounts.inProgress}
+          value={taskCounts.inProgress}
           subtitle="Currently working on"
           icon={Clock3}
           tone="blue"
@@ -410,7 +426,7 @@ export const MemberDashboard = () => {
 
         <StatisticCard
           title="Completed"
-          value={loading ? "..." : taskCounts.completed}
+          value={taskCounts.completed}
           subtitle="Successfully completed"
           icon={Check}
           tone="green"
@@ -418,7 +434,7 @@ export const MemberDashboard = () => {
 
         <StatisticCard
           title="Overdue"
-          value={loading ? "..." : taskCounts.overdue}
+          value={taskCounts.overdue}
           subtitle="Require attention"
           icon={AlertCircle}
           tone="red"
@@ -448,22 +464,25 @@ export const MemberDashboard = () => {
           </button>
         </div>
 
-        {loading ? (
-          <p className="p-5 text-center text-sm text-slate-400">
-            Loading tasks...
-          </p>
-        ) : tasks.length > 0 ? (
+        {tasks.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[650px] text-left">
-              <thead className={isDark ? "bg-slate-800/70" : "bg-slate-50"}>
-                <tr className={`text-[10px] uppercase tracking-wide ${descriptionStyle}`}>
+              <thead
+                className={isDark ? "bg-slate-800/70" : "bg-slate-50"}
+              >
+                <tr
+                  className={`text-[10px] uppercase tracking-wide ${descriptionStyle}`}
+                >
                   <th className="px-5 py-3 font-semibold">Task</th>
                   <th className="px-5 py-3 font-semibold">Project</th>
                   <th className="px-5 py-3 font-semibold">Due date</th>
                   <th className="px-5 py-3 font-semibold">Status</th>
-                  <th className="px-5 py-3 text-right font-semibold">Complete</th>
+                  <th className="px-5 py-3 text-right font-semibold">
+                    Complete
+                  </th>
                 </tr>
               </thead>
+
               <tbody>
                 {tasks.slice(0, 3).map((task) => {
                   const taskId = getTaskId(task);
@@ -473,45 +492,79 @@ export const MemberDashboard = () => {
                   return (
                     <tr
                       key={taskId}
-                      className={`border-t ${isDark ? "border-slate-700" : "border-slate-100"}`}
+                      className={`border-t ${
+                        isDark
+                          ? "border-slate-700"
+                          : "border-slate-100"
+                      }`}
                     >
                       <td className="px-5 py-4">
                         <p className={`text-xs font-semibold ${headingStyle}`}>
                           {task.title || "Untitled task"}
                         </p>
+
                         <p className={`mt-1 text-[10px] ${descriptionStyle}`}>
                           {task.priority || "No priority"} priority
                         </p>
                       </td>
+
                       <td className={`px-5 py-4 text-xs ${descriptionStyle}`}>
                         {getProjectName(task.project || task.projectId)}
                       </td>
-                      <td className={`px-5 py-4 text-xs ${overdue ? "text-rose-500" : descriptionStyle}`}>
+
+                      <td
+                        className={`px-5 py-4 text-xs ${
+                          overdue ? "text-rose-500" : descriptionStyle
+                        }`}
+                      >
                         {formatDueDate(task.dueDate)}
-                        {overdue && <span className="ml-1 font-semibold">(Overdue)</span>}
+
+                        {overdue && (
+                          <span className="ml-1 font-semibold">
+                            (Overdue)
+                          </span>
+                        )}
                       </td>
+
                       <td className="px-5 py-4">
-                        <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${
-                          completed
-                            ? isDark ? "bg-emerald-500/10 text-emerald-400" : "bg-emerald-50 text-emerald-700"
-                            : isDark ? "bg-violet-500/10 text-violet-300" : "bg-violet-50 text-violet-700"
-                        }`}>
-                          {statusLabels[task.status] || task.status || "Unknown"}
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${
+                            completed
+                              ? isDark
+                                ? "bg-emerald-500/10 text-emerald-400"
+                                : "bg-emerald-50 text-emerald-700"
+                              : isDark
+                                ? "bg-violet-500/10 text-violet-300"
+                                : "bg-violet-50 text-violet-700"
+                          }`}
+                        >
+                          {statusLabels[task.status] ||
+                            task.status ||
+                            "Unknown"}
                         </span>
                       </td>
+
                       <td className="px-5 py-4 text-right">
                         <button
                           type="button"
                           onClick={() => handleTaskToggle(taskId)}
                           disabled={updatingTask === taskId}
-                          aria-label={completed ? "Mark task as not completed" : "Mark task as completed"}
+                          aria-label={
+                            completed
+                              ? "Mark task as not completed"
+                              : "Mark task as completed"
+                          }
                           className={`inline-flex h-7 w-7 items-center justify-center rounded-full border transition disabled:cursor-not-allowed disabled:opacity-50 ${
                             completed
                               ? "border-emerald-500 bg-emerald-500 text-white"
-                              : isDark ? "border-slate-600 text-slate-400 hover:border-violet-400" : "border-slate-300 text-slate-400 hover:border-violet-500 hover:text-violet-600"
+                              : isDark
+                                ? "border-slate-600 text-slate-400 hover:border-violet-400"
+                                : "border-slate-300 text-slate-400 hover:border-violet-500 hover:text-violet-600"
                           }`}
                         >
-                          {updatingTask === taskId ? "…" : <Check size={14} />}
+                          {updatingTask === taskId
+                            ? "…"
+                            : <Check size={14} />}
                         </button>
                       </td>
                     </tr>
@@ -554,7 +607,7 @@ export const MemberDashboard = () => {
               >
                 <div>
                   <p className={`text-xl font-bold ${headingStyle}`}>
-                    {loading ? "..." : taskCounts.total}
+                    {taskCounts.total}
                   </p>
 
                   <p className={`mt-1 text-[10px] ${descriptionStyle}`}>
@@ -720,11 +773,7 @@ export const MemberDashboard = () => {
           </button>
         </div>
 
-        {loading ? (
-          <p className="py-5 text-center text-sm text-slate-400">
-            Loading projects...
-          </p>
-        ) : projectStats.length > 0 ? (
+        {projectStats.length > 0 ? (
           projectStats.map((project) => (
             <div
               key={project._id}

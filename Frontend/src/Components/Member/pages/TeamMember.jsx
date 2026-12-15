@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 
 import { getMyTeams } from "../../../Services/TeamServices";
+import { TeamMembersSkeleton } from "../../../ResuableComponents/DashboardSkeleton/DashboardSkeleton";
 
 export const TeamMember = () => {
   const [search, setSearch] = useState("");
@@ -101,6 +102,8 @@ export const TeamMember = () => {
       .toLowerCase()
       .includes(search.toLowerCase())
   );
+
+  if (loading) return <TeamMembersSkeleton />;
 
   return (
     <div className="min-h-screen bg-[#f7f8fc]">

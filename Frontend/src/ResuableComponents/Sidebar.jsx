@@ -140,7 +140,7 @@ export const Sidebar = ({
   // ================= UI =================
 
   return (
-    <aside className="sticky top-0 flex h-screen w-[270px] shrink-0 flex-col overflow-hidden border-r border-slate-200 bg-white">
+    <aside className="fixed top-0 flex h-screen w-[270px] shrink-0 flex-col overflow-hidden border-r border-slate-200 bg-white">
 
       {/* Logo */}
       <div className="flex h-[77px] shrink-0 items-center gap-3 border-b border-slate-200 px-6">
