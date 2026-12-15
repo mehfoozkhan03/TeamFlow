@@ -1,10 +1,12 @@
 
-import { useState, useEffect, useRef } from "react";
-
+<<<<<<< HEAD
+import { useState } from "react";
+import { Menu, Bell, Search, UserPlus } from "lucide-react";
+=======
+import { useEffect, useRef, useState } from "react";
 import {
-  Menu,
-  Bell,
   Search,
+  Bell,
   UserPlus,
   ChevronDown,
   Moon,
@@ -12,8 +14,9 @@ import {
   LogOut,
 } from "lucide-react";
 
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
+>>>>>>> 8e8b4c8ad9ea7cb7fd418f0d98bff50e740f1929
 
 import InviteMembersModal from "../Components/Modals/InviteMembersModal";
 import NotificationModal from "../Components/Modals/NotificationModal";
@@ -27,7 +30,10 @@ export const Topbar = ({
   teamName = "My Team",
   organizationName,
   user = {},
+<<<<<<< HEAD
   onMenuClick,
+=======
+>>>>>>> 8e8b4c8ad9ea7cb7fd418f0d98bff50e740f1929
   onInviteSubmit,
   notifications = [],
   notificationLoading = false,
@@ -35,11 +41,15 @@ export const Topbar = ({
   onNotificationClick,
   compact = false,
 }) => {
+<<<<<<< HEAD
+=======
+  const location = useLocation();
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
   const { theme, toggleTheme } = useTheme();
 
+>>>>>>> 8e8b4c8ad9ea7cb7fd418f0d98bff50e740f1929
   const [inviteOpen, setInviteOpen] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -101,51 +111,84 @@ export const Topbar = ({
     navigate("/login", { replace: true });
   };
 
-  // Use div for compact layout, header otherwise
+  // Compact mobile layout uses a div instead of another header
   const HeaderTag = compact ? "div" : "header";
 
   return (
     <>
+<<<<<<< HEAD
+      <header className="sticky top-0 z-40 flex h-[77px] w-full min-w-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 sm:px-6 lg:px-8">
+
+        {/* Mobile left side */}
+        <div className="flex min-w-0 flex-1 items-center gap-3 lg:hidden">
+          <button
+            type="button"
+            onClick={onMenuClick}
+            aria-label="Open sidebar"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-slate-200 text-slate-700 hover:bg-slate-50"
+          >
+            <Menu size={24} />
+          </button>
+
+          <span className="min-w-0 truncate text-base font-bold text-slate-900">
+            {teamName || "My Team"}
+          </span>
+        </div>
+
+        {/* Desktop breadcrumb */}
+        <div className="hidden items-center gap-3 text-sm lg:flex">
+          <span className="text-slate-400">Workspace</span>
+          <span className="text-slate-300">/</span>
+          <span className="truncate text-slate-500">
+            {isOwner ? organizationName : teamName}
+          </span>
+        </div>
+
+        {/* Right side */}
+        <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+
+          {/* Search */}
+          <div className="hidden w-64 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 md:flex">
+            <Search size={17} className="text-slate-400" />
+            <input
+              type="search"
+              placeholder="Search tasks and projects..."
+              className="w-full bg-transparent text-xs outline-none"
+            />
+          </div>
+=======
       <HeaderTag
         className={
           compact
             ? "relative flex h-auto w-auto shrink-0 items-center justify-end border-0 bg-transparent p-0"
-            : `sticky top-0 z-30 flex h-[77px] w-full min-w-0 items-center justify-between gap-4 border-b px-3 sm:px-6 lg:px-8 transition-colors duration-200 ${
+            : `sticky top-0 z-30 flex h-[77px] w-full items-center justify-between gap-4 border-b px-5 sm:px-8 transition-colors duration-200 ${
                 isDark
-                  ? "border-slate-700 bg-slate-900 text-white"
+                  ? "border-slate-700 bg-slate-50 text-white"
                   : "border-slate-200 bg-white text-slate-800"
               }`
         }
       >
-        {/* Mobile Left Side */}
+        {/* Breadcrumb - Desktop only */}
         {!compact && (
-          <div className="flex min-w-0 flex-1 items-center gap-3 lg:hidden">
-            <button
-              type="button"
-              onClick={onMenuClick}
-              aria-label="Open sidebar"
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-slate-200 text-slate-700 hover:bg-slate-50"
-            >
-              <Menu size={24} />
-            </button>
-
-            <span className="min-w-0 truncate text-base font-bold text-slate-900">
-              {teamName || "My Team"}
-            </span>
-          </div>
-        )}
-
-        {/* Desktop Breadcrumb */}
-        {!compact && (
-          <div className="hidden min-w-0 items-center gap-3 text-sm lg:flex">
+          <div className="hidden min-w-0 items-center gap-3 text-sm sm:flex">
             <span className="shrink-0 text-slate-400">
               Workspace
             </span>
 
-            <span className="text-slate-300">/</span>
+            <span className="text-slate-500">/</span>
 
-            <span className="max-w-[160px] truncate text-slate-500">
-              {isOwner ? organizationName : teamName}
+            <span className="max-w-[160px] truncate text-slate-400">
+              {workspaceName}
+            </span>
+
+            <span className="text-slate-500">/</span>
+
+            <span
+              className={`truncate font-semibold capitalize ${
+                isDark ? "text-white" : "text-slate-800"
+              }`}
+            >
+              {title}
             </span>
           </div>
         )}
@@ -153,15 +196,15 @@ export const Topbar = ({
         {/* Right Actions */}
         <div
           className={`ml-auto flex min-w-0 shrink-0 items-center ${
-            compact ? "gap-2" : "gap-2 sm:gap-3"
+            compact ? "gap-2" : "gap-3"
           }`}
         >
-          {/* Search */}
+          {/* Search - Desktop only */}
           {!compact && (
             <div
               className={`hidden w-64 items-center gap-2 rounded-xl border px-3 py-3 md:flex ${
                 isDark
-                  ? "border-slate-700 bg-slate-800"
+                  ? "border-slate-700 bg-slate-900"
                   : "border-slate-200 bg-slate-50"
               }`}
             >
@@ -177,7 +220,7 @@ export const Topbar = ({
                     ? "Search organization..."
                     : "Search tasks and projects..."
                 }
-                className={`w-full min-w-0 bg-transparent text-xs outline-none ${
+                className={`w-full min-w-0 appearance-none border-0 !bg-transparent p-0 text-xs shadow-none outline-none focus:!bg-transparent focus:ring-0 ${
                   isDark
                     ? "text-white placeholder:text-slate-400"
                     : "text-slate-800 placeholder:text-slate-400"
@@ -185,17 +228,22 @@ export const Topbar = ({
               />
             </div>
           )}
+>>>>>>> 8e8b4c8ad9ea7cb7fd418f0d98bff50e740f1929
 
           {/* Notifications */}
           <button
             type="button"
             aria-label="Notifications"
             onClick={() => setNotificationOpen(true)}
+<<<<<<< HEAD
+            className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50"
+=======
             className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition ${
               isDark
                 ? "border-slate-700 text-slate-300 hover:bg-slate-800"
                 : "border-slate-200 text-slate-600 hover:bg-slate-50"
             }`}
+>>>>>>> 8e8b4c8ad9ea7cb7fd418f0d98bff50e740f1929
           >
             <Bell size={20} />
 
@@ -204,18 +252,48 @@ export const Topbar = ({
             )}
           </button>
 
-          {/* Invite Members */}
+<<<<<<< HEAD
+          {/* Invite */}
           {(role === "owner" || role === "leader") && (
             <button
               type="button"
               onClick={() => setInviteOpen(true)}
-              className="hidden items-center gap-2 rounded-xl bg-purple-600 px-4 py-3 text-xs font-bold text-white transition hover:bg-purple-700 sm:flex"
+              className="hidden items-center gap-2 rounded-xl bg-purple-600 px-4 py-3 text-xs font-bold text-white sm:flex"
+=======
+          {/* Invite Members - Desktop only */}
+          {!compact && (role === "owner" || role === "leader") && (
+            <button
+              type="button"
+              onClick={() => setInviteOpen(true)}
+              className="hidden items-center gap-2 rounded-xl bg-purple-600 px-4 py-3 text-xs font-bold text-white shadow-lg transition hover:bg-purple-700 sm:flex"
+>>>>>>> 8e8b4c8ad9ea7cb7fd418f0d98bff50e740f1929
             >
               <UserPlus size={17} />
               Invite Members
             </button>
           )}
 
+<<<<<<< HEAD
+          {/* Profile */}
+          <button
+            type="button"
+            aria-label="User profile"
+            className="flex shrink-0 items-center gap-2"
+          >
+            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white">
+              {initials}
+            </div>
+
+            <div className="hidden text-left lg:block">
+              <p className="text-xs font-bold text-slate-800">
+                {fullName}
+              </p>
+              <p className="text-[10px] text-slate-400">
+                {roleLabel}
+              </p>
+            </div>
+          </button>
+=======
           {/* User Profile */}
           <div className="relative shrink-0" ref={profileRef}>
             <button
@@ -302,15 +380,9 @@ export const Topbar = ({
                   >
                     <span className="flex items-center gap-3">
                       {isDark ? (
-                        <Sun
-                          size={18}
-                          className="text-amber-400"
-                        />
+                        <Sun size={18} className="text-amber-400" />
                       ) : (
-                        <Moon
-                          size={18}
-                          className="text-slate-500"
-                        />
+                        <Moon size={18} className="text-slate-500" />
                       )}
 
                       {isDark ? "Light Mode" : "Dark Mode"}
@@ -350,17 +422,16 @@ export const Topbar = ({
               </div>
             )}
           </div>
+>>>>>>> 8e8b4c8ad9ea7cb7fd418f0d98bff50e740f1929
         </div>
       </HeaderTag>
 
-      {/* Invite Members Modal */}
       <InviteMembersModal
         isOpen={inviteOpen}
         onClose={() => setInviteOpen(false)}
         onSubmit={onInviteSubmit}
       />
 
-      {/* Notifications Modal */}
       <NotificationModal
         isOpen={notificationOpen}
         onClose={() => setNotificationOpen(false)}
