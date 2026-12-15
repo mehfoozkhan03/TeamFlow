@@ -174,7 +174,7 @@ export const Reports = () => {
     .slice(0, 5);
 
   return (
-    <div>
+    <div className="px-4 py-4">
       <PageHeader
         title="Reports & Analytics"
         description="Analyze organization performance and productivity."

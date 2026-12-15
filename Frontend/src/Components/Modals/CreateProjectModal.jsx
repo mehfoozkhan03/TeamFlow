@@ -467,7 +467,7 @@ const CreateProjectModal = ({
 
           {/* ================= FOOTER ================= */}
 
-          <div className="flex shrink-0 justify-end gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4 sm:px-7">
+          <div className="flex shrink-0 justify-end gap-3 border-t border-slate-100 px-6 py-4 sm:px-7">
 
             <button
               type="button"

@@ -150,7 +150,7 @@ export const Settings = () => {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 px-4 py-4">
       <PageHeader
         title="Organization Settings"
         description="Manage your organization details and preferences."

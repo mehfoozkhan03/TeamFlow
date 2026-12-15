@@ -1,10 +1,8 @@
 
-import { useState, useEffect, useRef } from "react";
-
+import { useEffect, useRef, useState } from "react";
 import {
-  Menu,
-  Bell,
   Search,
+  Bell,
   UserPlus,
   ChevronDown,
   Moon,
@@ -12,7 +10,7 @@ import {
   LogOut,
 } from "lucide-react";
 
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
 
 import InviteMembersModal from "../Components/Modals/InviteMembersModal";
@@ -24,10 +22,10 @@ import { logoutUser } from "../Services/authUtils";
 
 export const Topbar = ({
   role = "member",
-  teamName = "My Team",
+  teamName = "Nova Studio",
   organizationName,
+  orgId,
   user = {},
-  onMenuClick,
   onInviteSubmit,
   notifications = [],
   notificationLoading = false,
@@ -35,6 +33,7 @@ export const Topbar = ({
   onNotificationClick,
   compact = false,
 }) => {
+  const location = useLocation();
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
@@ -49,7 +48,22 @@ export const Topbar = ({
   const isOwner = role === "owner";
   const isDark = theme === "dark";
 
-  const fullName = user?.name || "Team Member";
+  const workspaceName = isOwner
+    ? organizationName || teamName
+    : teamName;
+
+  const pageName = location.pathname
+    .split("/")
+    .filter(Boolean)
+    .pop()
+    ?.replace(/([A-Z])/g, " $1")
+    .replace(/[-_]/g, " ");
+
+  const title = pageName
+    ? pageName.charAt(0).toUpperCase() + pageName.slice(1)
+    : "Overview";
+
+  const fullName = user.name || "Team Member";
 
   const initials = fullName
     .split(" ")
@@ -101,7 +115,7 @@ export const Topbar = ({
     navigate("/login", { replace: true });
   };
 
-  // Use div for compact layout, header otherwise
+  // Compact mobile layout uses a div instead of another header
   const HeaderTag = compact ? "div" : "header";
 
   return (
@@ -110,42 +124,34 @@ export const Topbar = ({
         className={
           compact
             ? "relative flex h-auto w-auto shrink-0 items-center justify-end border-0 bg-transparent p-0"
-            : `sticky top-0 z-30 flex h-[77px] w-full min-w-0 items-center justify-between gap-4 border-b px-3 sm:px-6 lg:px-8 transition-colors duration-200 ${
+            : `sticky top-0 z-30 flex h-[77px] w-full items-center justify-between gap-4 border-b px-5 sm:px-8 transition-colors duration-200 ${
                 isDark
-                  ? "border-slate-700 bg-slate-900 text-white"
+                  ? "border-slate-700 bg-slate-50 text-white"
                   : "border-slate-200 bg-white text-slate-800"
               }`
         }
       >
-        {/* Mobile Left Side */}
+        {/* Breadcrumb - Desktop only */}
         {!compact && (
-          <div className="flex min-w-0 flex-1 items-center gap-3 lg:hidden">
-            <button
-              type="button"
-              onClick={onMenuClick}
-              aria-label="Open sidebar"
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-slate-200 text-slate-700 hover:bg-slate-50"
-            >
-              <Menu size={24} />
-            </button>
-
-            <span className="min-w-0 truncate text-base font-bold text-slate-900">
-              {teamName || "My Team"}
-            </span>
-          </div>
-        )}
-
-        {/* Desktop Breadcrumb */}
-        {!compact && (
-          <div className="hidden min-w-0 items-center gap-3 text-sm lg:flex">
+          <div className="hidden min-w-0 items-center gap-3 text-sm sm:flex">
             <span className="shrink-0 text-slate-400">
               Workspace
             </span>
 
-            <span className="text-slate-300">/</span>
+            <span className="text-slate-500">/</span>
 
-            <span className="max-w-[160px] truncate text-slate-500">
-              {isOwner ? organizationName : teamName}
+            <span className="max-w-[160px] truncate text-slate-400">
+              {workspaceName}
+            </span>
+
+            <span className="text-slate-500">/</span>
+
+            <span
+              className={`truncate font-semibold capitalize ${
+                isDark ? "text-white" : "text-slate-800"
+              }`}
+            >
+              {title}
             </span>
           </div>
         )}
@@ -153,15 +159,15 @@ export const Topbar = ({
         {/* Right Actions */}
         <div
           className={`ml-auto flex min-w-0 shrink-0 items-center ${
-            compact ? "gap-2" : "gap-2 sm:gap-3"
+            compact ? "gap-2" : "gap-3"
           }`}
         >
-          {/* Search */}
+          {/* Search - Desktop only */}
           {!compact && (
             <div
               className={`hidden w-64 items-center gap-2 rounded-xl border px-3 py-3 md:flex ${
                 isDark
-                  ? "border-slate-700 bg-slate-800"
+                  ? "border-slate-700 bg-slate-900"
                   : "border-slate-200 bg-slate-50"
               }`}
             >
@@ -177,7 +183,7 @@ export const Topbar = ({
                     ? "Search organization..."
                     : "Search tasks and projects..."
                 }
-                className={`w-full min-w-0 bg-transparent text-xs outline-none ${
+                className={`w-full min-w-0 appearance-none border-0 !bg-transparent p-0 text-xs shadow-none outline-none focus:!bg-transparent focus:ring-0 ${
                   isDark
                     ? "text-white placeholder:text-slate-400"
                     : "text-slate-800 placeholder:text-slate-400"
@@ -197,19 +203,19 @@ export const Topbar = ({
                 : "border-slate-200 text-slate-600 hover:bg-slate-50"
             }`}
           >
-            <Bell size={20} />
+            <Bell size={19} />
 
             {notifications.some((item) => !item.isRead) && (
-              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-purple-600" />
+              <span className="absolute right-2 top-2 h-2 w-2 animate-pulse rounded-full border border-white bg-purple-600" />
             )}
           </button>
 
-          {/* Invite Members */}
-          {(role === "owner" || role === "leader") && (
+          {/* Invite Members - Desktop only */}
+          {!compact && (role === "owner" || role === "leader") && (
             <button
               type="button"
               onClick={() => setInviteOpen(true)}
-              className="hidden items-center gap-2 rounded-xl bg-purple-600 px-4 py-3 text-xs font-bold text-white transition hover:bg-purple-700 sm:flex"
+              className="hidden items-center gap-2 rounded-xl bg-purple-600 px-4 py-3 text-xs font-bold text-white shadow-lg transition hover:bg-purple-700 sm:flex"
             >
               <UserPlus size={17} />
               Invite Members
@@ -302,15 +308,9 @@ export const Topbar = ({
                   >
                     <span className="flex items-center gap-3">
                       {isDark ? (
-                        <Sun
-                          size={18}
-                          className="text-amber-400"
-                        />
+                        <Sun size={18} className="text-amber-400" />
                       ) : (
-                        <Moon
-                          size={18}
-                          className="text-slate-500"
-                        />
+                        <Moon size={18} className="text-slate-500" />
                       )}
 
                       {isDark ? "Light Mode" : "Dark Mode"}
@@ -360,7 +360,7 @@ export const Topbar = ({
         onSubmit={onInviteSubmit}
       />
 
-      {/* Notifications Modal */}
+      {/* Notification Modal */}
       <NotificationModal
         isOpen={notificationOpen}
         onClose={() => setNotificationOpen(false)}
