@@ -9,9 +9,13 @@ import { Topbar } from "../../ResuableComponents/Topbar";
 import { getOrganizationById } from "../../Services/OrganizationServices";
 import { getMyTeams } from "../../Services/TeamServices";
 
+// ================= RESPONSE HANDLER =================
+
 const getResponseData = (response) => {
   return response?.data?.data ?? response?.data ?? response;
 };
+
+// ================= LEADER LAYOUT =================
 
 const LeaderLayout = () => {
   const location = useLocation();
@@ -31,7 +35,8 @@ const LeaderLayout = () => {
     name: leaderName,
   };
 
-  // Workspace states
+  // ================= WORKSPACE STATES =================
+
   const [organization, setOrganization] = useState(null);
   const [team, setTeam] = useState(null);
 
@@ -45,28 +50,27 @@ const LeaderLayout = () => {
 
   const [teamName, setTeamName] = useState(
     routeState.team?.teamName ||
-    routeState.team?.name ||
-    "Team"
+      routeState.team?.name ||
+      "Team"
   );
 
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Mobile sidebar state
+  // ================= MOBILE SIDEBAR =================
+
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Close sidebar after navigation
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [location.pathname]);
 
-  // Fetch team and organization
+  // ================= FETCH TEAM AND ORGANIZATION =================
+
   useEffect(() => {
     let isMounted = true;
 
     const fetchLayoutData = async () => {
       try {
-        setLoading(true);
         setError("");
 
         const teamsResponse = await getMyTeams();
@@ -109,7 +113,7 @@ const LeaderLayout = () => {
           membership.teamId ||
           membership._id;
 
-        // Resolve actual team name from available response fields
+        // Resolve team name
         const resolvedTeamName =
           currentTeam?.teamName ||
           currentTeam?.name ||
@@ -172,13 +176,9 @@ const LeaderLayout = () => {
         if (isMounted) {
           setError(
             err.response?.data?.message ||
-            err.message ||
-            "Unable to load organization and team details."
+              err.message ||
+              "Unable to load organization and team details."
           );
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
         }
       }
     };
@@ -191,13 +191,15 @@ const LeaderLayout = () => {
 
   }, [routeState.teamId]);
 
-  // Organization name
+  // ================= ORGANIZATION NAME =================
+
   const organizationName =
     organization?.name ||
     organization?.organizationName ||
     "Organization";
 
-  // Sidebar props
+  // ================= SIDEBAR PROPS =================
+
   const sidebarProps = {
     role: "leader",
     organizationId: orgId,
@@ -206,7 +208,8 @@ const LeaderLayout = () => {
     user: leaderUser,
   };
 
-  // Data passed to child pages
+  // ================= SHARED DATA =================
+
   const sharedData = {
     orgId,
     organizationId: orgId,
@@ -220,23 +223,30 @@ const LeaderLayout = () => {
     user: leaderUser,
     leaderUser,
     role: "leader",
-    loading,
+    loading: false,
     error,
   };
 
-  return (
-    <div className="flex min-h-screen w-full min-w-0 overflow-x-hidden bg-[#f8f9fc]">
+  // ================= UI =================
 
-      {/* Desktop Sidebar */}
-      <aside className="hidden w-[270px] shrink-0 lg:block">
-        <Sidebar {...sidebarProps} />
+  return (
+    <div className="flex h-dvh w-full min-w-0 overflow-hidden bg-[#f8f9fc] dark:bg-slate-950">
+
+      {/* ================= DESKTOP SIDEBAR ================= */}
+
+      <aside className="sticky top-0 hidden h-dvh w-[270px] shrink-0 self-start overflow-hidden lg:block">
+        <div className="h-full w-full overflow-y-auto overflow-x-hidden">
+          <Sidebar {...sidebarProps} />
+        </div>
       </aside>
 
-      {/* Mobile Sidebar Drawer */}
+      {/* ================= MOBILE SIDEBAR DRAWER ================= */}
+
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-[100] lg:hidden">
 
           {/* Overlay */}
+
           <button
             type="button"
             aria-label="Close navigation menu"
@@ -245,21 +255,24 @@ const LeaderLayout = () => {
           />
 
           {/* Sidebar */}
-          <aside className="absolute inset-y-0 left-0 z-[101] h-full w-[min(85vw,270px)] overflow-hidden bg-white shadow-2xl">
 
-            <Sidebar
-              {...sidebarProps}
-              onNavigate={() => setMobileMenuOpen(false)}
-            />
-
+          <aside className="absolute inset-y-0 left-0 z-[101] h-full w-[min(85vw,270px)] overflow-hidden bg-white shadow-2xl dark:bg-slate-950">
+            <div className="h-full w-full overflow-y-auto overflow-x-hidden">
+              <Sidebar
+                {...sidebarProps}
+                onNavigate={() => setMobileMenuOpen(false)}
+              />
+            </div>
           </aside>
         </div>
       )}
 
-      {/* Main Layout */}
-      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
+      {/* ================= MAIN LAYOUT ================= */}
 
-        {/* Topbar */}
+      <div className="flex h-dvh min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+
+        {/* ================= TOPBAR ================= */}
+
         <Topbar
           role="leader"
           orgId={orgId}
@@ -272,18 +285,13 @@ const LeaderLayout = () => {
           onMenuClick={() => setMobileMenuOpen(true)}
         />
 
-        {/* Page Content */}
-        <main className="w-full min-w-0 flex-1 overflow-x-hidden">
+        {/* ================= PAGE CONTENT ================= */}
 
-          {loading ? (
-            <div className="flex min-h-[300px] items-center justify-center px-4">
-              <p className="text-sm text-slate-500">
-                Loading workspace...
-              </p>
-            </div>
-          ) : error ? (
+        <main className="min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
+
+          {error ? (
             <div className="p-4 sm:p-6">
-              <p className="break-words text-sm text-red-500">
+              <p className="break-words rounded-lg bg-red-50 p-3 text-sm text-red-500">
                 {error}
               </p>
             </div>

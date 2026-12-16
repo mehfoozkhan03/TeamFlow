@@ -8,6 +8,11 @@ import { Sidebar } from "../../ResuableComponents/Sidebar";
 import { Topbar } from "../../ResuableComponents/Topbar";
 import { getMyTeams } from "../../Services/TeamServices";
 
+// ================= LOADER CONFIGURATION =================
+
+// Set loader duration in milliseconds
+const MIN_LOADER_DURATION = 800; // 2 seconds
+
 export const MemberLayout = () => {
   const user = useSelector((state) => state.user?.user);
 
@@ -22,8 +27,11 @@ export const MemberLayout = () => {
 
   useEffect(() => {
     let isMounted = true;
+    let hideLoaderTimeout;
 
     const fetchMyTeams = async () => {
+      const startTime = Date.now();
+
       try {
         setLoading(true);
         setError("");
@@ -45,15 +53,26 @@ export const MemberLayout = () => {
 
         if (isMounted) {
           setTeams([]);
+
           setError(
             error?.response?.data?.message ||
               "Unable to load your teams."
           );
         }
       } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
+        // Calculate remaining loader duration
+        const elapsedTime = Date.now() - startTime;
+
+        const remainingTime = Math.max(
+          0,
+          MIN_LOADER_DURATION - elapsedTime
+        );
+
+        hideLoaderTimeout = setTimeout(() => {
+          if (isMounted) {
+            setLoading(false);
+          }
+        }, remainingTime);
       }
     };
 
@@ -61,6 +80,10 @@ export const MemberLayout = () => {
 
     return () => {
       isMounted = false;
+
+      if (hideLoaderTimeout) {
+        clearTimeout(hideLoaderTimeout);
+      }
     };
   }, []);
 
@@ -133,6 +156,24 @@ export const MemberLayout = () => {
     setMobileMenuOpen(false);
   }, [location.pathname]);
 
+  // ================= MEMBER PAGE LOADER =================
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-950">
+        <div className="flex flex-col items-center gap-3">
+
+          <div className="w-9 h-9 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
+
+          <p className="text-sm text-gray-400">
+            Loading your dashboard...
+          </p>
+
+        </div>
+      </div>
+    );
+  }
+
   // ================= UI =================
 
   return (
@@ -190,15 +231,17 @@ export const MemberLayout = () => {
 
         {/* ================= TOPBAR ================= */}
 
-        <header className="
-  relative z-50
-  flex min-h-[72px] w-full shrink-0
-  items-center
-  overflow-visible
-  border-b border-slate-200
-  bg-white
-  dark:border-slate-800 dark:bg-slate-950
-">
+        <header
+          className="
+            relative z-50
+            flex min-h-[72px] w-full shrink-0
+            items-center
+            overflow-visible
+            border-b border-slate-200
+            bg-white
+            dark:border-slate-800 dark:bg-slate-950
+          "
+        >
 
           {/* MOBILE HAMBURGER */}
 
@@ -224,7 +267,7 @@ export const MemberLayout = () => {
             </p>
           </div>
 
-          {/* EXISTING TOPBAR */}
+          {/* DESKTOP TOPBAR */}
 
           <div className="relative hidden min-w-0 flex-1 overflow-visible md:block">
             <Topbar

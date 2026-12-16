@@ -11,7 +11,10 @@ import { getMyOrganizations } from "../../Services/OrganizationServices";
 const STORAGE_KEY = "ownerSelectedOrganizationId";
 const THEME_KEY = "teamflow-theme";
 
-// Normalize organization response
+// =====================================
+// NORMALIZE ORGANIZATIONS
+// =====================================
+
 const normalizeOrganizations = (orgList = []) => {
   return orgList
     .map((item) => {
@@ -42,8 +45,13 @@ const normalizeOrganizations = (orgList = []) => {
     .filter(Boolean);
 };
 
+// =====================================
+// OWNER LAYOUT
+// =====================================
+
 const OwnerLayout = () => {
   const location = useLocation();
+
   const user = useSelector((state) => state.user.user);
 
   const passedOrganizationId = location.state?.organizationId;
@@ -61,14 +69,23 @@ const OwnerLayout = () => {
   // =====================================
 
   const [isDarkMode, setIsDarkMode] = useState(() => {
-    try {
-      return localStorage.getItem(THEME_KEY) === "dark";
-    } catch {
-      return false;
-    }
-  });
+  try {
+    const savedTheme = localStorage.getItem(THEME_KEY);
+    const isDark = savedTheme === "dark";
 
-  // Apply theme to the entire application
+    // Apply theme immediately, before the first render.
+    document.documentElement.classList.toggle("dark", isDark);
+    document.documentElement.style.colorScheme = isDark
+      ? "dark"
+      : "light";
+
+    return isDark;
+  } catch {
+    return false;
+  }
+});
+
+  // Apply theme to entire application
   useEffect(() => {
     const root = document.documentElement;
 
@@ -116,6 +133,7 @@ const OwnerLayout = () => {
 
     return () => {
       document.body.style.overflow = previousOverflow;
+
       document.removeEventListener("keydown", handleEscape);
     };
   }, [isSidebarOpen]);
@@ -148,6 +166,8 @@ const OwnerLayout = () => {
 
   const fetchOrganizations = useCallback(
     async (preferredId = null) => {
+      const startTime = Date.now();
+
       try {
         setError("");
 
@@ -188,6 +208,7 @@ const OwnerLayout = () => {
 
         if (selectedOrg) {
           setOrganization(selectedOrg);
+
           saveOrganizationId(selectedOrg._id);
         } else {
           setOrganization(null);
@@ -202,6 +223,7 @@ const OwnerLayout = () => {
         }
 
         return normalizedOrganizations;
+
       } catch (err) {
         console.error("FETCH ORGANIZATIONS ERROR:", err);
 
@@ -213,7 +235,19 @@ const OwnerLayout = () => {
         );
 
         return [];
+
       } finally {
+        // Minimum loader display time: 1000ms
+        const elapsed = Date.now() - startTime;
+
+        const remaining = Math.max(0, 1000 - elapsed);
+
+        if (remaining > 0) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, remaining)
+          );
+        }
+
         setLoading(false);
       }
     },
@@ -241,7 +275,9 @@ const OwnerLayout = () => {
       }
 
       setOrganization(selected);
+
       saveOrganizationId(selected._id);
+
       setIsSidebarOpen(false);
     },
     [organizations]
@@ -298,19 +334,23 @@ const OwnerLayout = () => {
   // LOADING SCREEN
   // =====================================
 
-  if (loading) {
-    return (
-      <div className="flex h-dvh w-full items-center justify-center bg-slate-50 px-4 dark:bg-slate-950">
-        <div className="text-center">
-          <div className="mx-auto mb-3 h-9 w-9 animate-spin rounded-full border-4 border-purple-500 border-t-transparent" />
+  // if (loading) {
+  //   return (
+  //     <div className="flex h-dvh w-full items-center justify-center bg-slate-50 px-4 transition-colors duration-300 dark:bg-slate-950">
 
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Loading organization...
-          </p>
-        </div>
-      </div>
-    );
-  }
+  //       <div className="text-center">
+
+  //         {/* Purple Spinner */}
+  //         <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-purple-200 border-t-purple-600 dark:border-slate-700 dark:border-t-purple-500" />
+
+  //         <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
+  //           Loading organization...
+  //         </p>
+
+  //       </div>
+  //     </div>
+  //   );
+  // }
 
   // =====================================
   // NO ORGANIZATION SCREEN
@@ -319,6 +359,7 @@ const OwnerLayout = () => {
   if (!organization) {
     return (
       <div className="flex h-dvh w-full flex-col items-center justify-center bg-slate-50 px-4 py-6 dark:bg-slate-950">
+
         <h2 className="text-xl font-semibold text-slate-900 dark:text-white">
           Organization not found
         </h2>
@@ -337,6 +378,7 @@ const OwnerLayout = () => {
         >
           Retry
         </button>
+
       </div>
     );
   }
@@ -366,8 +408,8 @@ const OwnerLayout = () => {
         className={`
           fixed inset-y-0 left-0 z-50
           h-dvh w-[270px] min-w-[270px] max-w-[85vw]
-          border-r border-slate-800
-          transition-transform duration-300 ease-in-out
+          border-r transition-transform duration-300 ease-in-out
+          ${isDarkMode ? "border-slate-800" : "border-gray-200"}
           lg:relative lg:inset-auto
           lg:h-dvh lg:w-[270px]
           lg:min-w-[270px] lg:max-w-none
@@ -387,6 +429,7 @@ const OwnerLayout = () => {
           user={currentUser}
           onOrganizationChange={handleOrganizationChange}
           onOrganizationsRefresh={handleOrganizationsRefresh}
+          darkMode={isDarkMode}
         />
       </aside>
 
@@ -459,14 +502,14 @@ const OwnerLayout = () => {
           <Topbar {...topbarProps} />
         </div>
 
-        {/* SCROLLABLE DASHBOARD CONTENT */}
+        {/* DASHBOARD CONTENT */}
 
         <main
           className="
             min-h-0 min-w-0 flex-1
-    overflow-x-hidden overflow-y-auto
-    transition-colors duration-200
-    bg-slate-50 dark:bg-slate-950
+            overflow-x-hidden overflow-y-auto
+            transition-colors duration-200
+            bg-slate-50 dark:bg-slate-950
           "
         >
           <Outlet
@@ -474,6 +517,7 @@ const OwnerLayout = () => {
               organization,
               organizationId: organization._id,
               organizations,
+
               refreshOrganizations: handleOrganizationsRefresh,
               switchOrganization: handleOrganizationChange,
 
@@ -482,6 +526,7 @@ const OwnerLayout = () => {
             }}
           />
         </main>
+
       </div>
     </div>
   );

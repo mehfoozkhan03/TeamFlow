@@ -23,16 +23,56 @@ export const Sidebar = ({
   user = {},
   onOrganizationsRefresh,
   onOrganizationChange,
+  darkMode = false,
 }) => {
   const navigate = useNavigate();
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [createOrgOpen, setCreateOrgOpen] = useState(false);
 
-  const config =
-    dashboardConfig[role] || dashboardConfig.member;
-
+  const config = dashboardConfig[role] || dashboardConfig.member;
   const isOwner = role === "owner";
+
+  // Theme classes
+  const sidebarBg = darkMode
+    ? "bg-slate-900 border-slate-800 text-white"
+    : "bg-white border-gray-200 text-slate-800";
+
+  const borderColor = darkMode
+    ? "border-slate-800"
+    : "border-gray-200";
+
+  const primaryText = darkMode
+    ? "text-white"
+    : "text-slate-900";
+
+  const secondaryText = darkMode
+    ? "text-slate-400"
+    : "text-gray-500";
+
+  const normalText = darkMode
+    ? "text-slate-300"
+    : "text-gray-600";
+
+  const hoverBg = darkMode
+    ? "hover:bg-slate-800"
+    : "hover:bg-gray-100";
+
+  const selectorBg = darkMode
+    ? "bg-slate-900 border-slate-700 hover:bg-slate-800"
+    : "bg-white border-gray-200 hover:bg-gray-50";
+
+  const dropdownBg = darkMode
+    ? "bg-slate-900 border-slate-700"
+    : "bg-white border-gray-200";
+
+  const profileBg = darkMode
+    ? "bg-slate-900"
+    : "bg-white";
+
+  const avatarBg = darkMode
+    ? "bg-slate-800"
+    : "bg-gray-100";
 
   // User details
   const fullName =
@@ -119,10 +159,8 @@ export const Sidebar = ({
     setCreateOrgOpen(true);
   };
 
-  // Handle successful organization creation
+  // Organization created
   const handleOrganizationCreated = async (createdOrg) => {
-    console.log("New organization:", createdOrg);
-
     const newOrgId =
       createdOrg?._id ||
       createdOrg?.organization?._id ||
@@ -143,20 +181,31 @@ export const Sidebar = ({
   return (
     <>
       {/* Sidebar */}
-      <aside className="sticky top-0 flex h-dvh w-[270px] min-w-[270px] shrink-0 flex-col overflow-hidden border-r border-slate-800 bg-slate-900 text-white">
-
+      <aside
+        className={`
+          sticky top-0 flex h-dvh w-[270px] min-w-[270px]
+          shrink-0 flex-col overflow-hidden border-r
+          transition-colors duration-300
+          ${sidebarBg}
+        `}
+      >
         {/* Logo */}
-        <div className="flex h-[77px] shrink-0 items-center gap-3 border-b border-slate-800 px-6">
+        <div
+          className={`
+            flex h-[77px] shrink-0 items-center gap-3
+            border-b px-6 ${borderColor}
+          `}
+        >
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-violet-600 text-white">
             <Users size={26} strokeWidth={2.5} />
           </div>
 
           <div className="min-w-0">
-            <h1 className="text-[22px] font-extrabold text-white">
+            <h1 className={`text-[22px] font-extrabold ${primaryText}`}>
               TeamFlow
             </h1>
 
-            <p className="text-xs text-slate-400">
+            <p className={`text-xs ${secondaryText}`}>
               Work smarter together
             </p>
           </div>
@@ -171,19 +220,23 @@ export const Sidebar = ({
                 setDropdownOpen((prev) => !prev);
               }
             }}
-            className="flex w-full items-center justify-between rounded-2xl border border-slate-700 p-3 transition hover:bg-slate-800"
+            className={`
+              flex w-full items-center justify-between
+              rounded-2xl border p-3 transition
+              ${selectorBg}
+            `}
           >
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-500/15 font-bold text-purple-400">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-500/15 font-bold text-purple-500">
                 {workspaceName.charAt(0).toUpperCase()}
               </div>
 
               <div className="min-w-0 text-left">
-                <p className="text-[11px] text-slate-400">
+                <p className={`text-[11px] ${secondaryText}`}>
                   {isOwner ? "Current organization" : "Current team"}
                 </p>
 
-                <p className="truncate text-sm font-bold text-white">
+                <p className={`truncate text-sm font-bold ${primaryText}`}>
                   {workspaceName}
                 </p>
               </div>
@@ -192,7 +245,7 @@ export const Sidebar = ({
             {isOwner && (
               <ChevronDown
                 size={17}
-                className={`shrink-0 text-slate-400 transition-transform ${
+                className={`shrink-0 ${secondaryText} transition-transform ${
                   dropdownOpen ? "rotate-180" : ""
                 }`}
               />
@@ -201,9 +254,15 @@ export const Sidebar = ({
 
           {/* Organization Dropdown */}
           {isOwner && dropdownOpen && (
-            <div className="absolute left-4 right-4 top-full z-50 mt-2 max-h-80 overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-2 shadow-xl">
+            <div
+              className={`
+                absolute left-4 right-4 top-full z-50 mt-2
+                max-h-80 overflow-y-auto rounded-2xl border
+                p-2 shadow-xl ${dropdownBg}
+              `}
+            >
               <div className="px-3 py-2">
-                <p className="text-[10px] font-bold tracking-wider text-slate-400">
+                <p className={`text-[10px] font-bold tracking-wider ${secondaryText}`}>
                   YOUR ORGANIZATIONS
                 </p>
               </div>
@@ -221,17 +280,19 @@ export const Sidebar = ({
                     <button
                       key={id}
                       type="button"
-                      onClick={() =>
-                        handleOrganizationSwitch(item)
-                      }
-                      className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-3 text-left transition ${
-                        isSelected
-                          ? "bg-purple-500/15 text-purple-300"
-                          : "text-slate-300 hover:bg-slate-800"
-                      }`}
+                      onClick={() => handleOrganizationSwitch(item)}
+                      className={`
+                        flex w-full items-center justify-between gap-3
+                        rounded-xl px-3 py-3 text-left transition
+                        ${
+                          isSelected
+                            ? "bg-purple-500/15 text-purple-500"
+                            : `${normalText} ${hoverBg}`
+                        }
+                      `}
                     >
                       <div className="flex min-w-0 items-center gap-3">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-purple-500/15 text-purple-400">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-purple-500/15 text-purple-500">
                           <Building2 size={17} />
                         </div>
 
@@ -240,7 +301,7 @@ export const Sidebar = ({
                             {name}
                           </p>
 
-                          <p className="text-[10px] text-slate-400">
+                          <p className={`text-[10px] ${secondaryText}`}>
                             Organization workspace
                           </p>
                         </div>
@@ -249,25 +310,29 @@ export const Sidebar = ({
                       {isSelected && (
                         <Check
                           size={17}
-                          className="shrink-0 text-purple-400"
+                          className="shrink-0 text-purple-500"
                         />
                       )}
                     </button>
                   );
                 })
               ) : (
-                <p className="p-4 text-center text-xs text-slate-400">
+                <p className={`p-4 text-center text-xs ${secondaryText}`}>
                   No organizations found.
                 </p>
               )}
 
-              <div className="my-2 border-t border-slate-700" />
+              <div className={`my-2 border-t ${borderColor}`} />
 
               {/* Create Organization */}
               <button
                 type="button"
                 onClick={handleOpenCreateOrganization}
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-purple-400 transition hover:bg-slate-800"
+                className={`
+                  flex w-full items-center gap-3 rounded-xl
+                  px-3 py-3 text-left text-sm font-semibold
+                  text-purple-500 transition ${hoverBg}
+                `}
               >
                 <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-purple-500/15">
                   <Plus size={19} />
@@ -275,7 +340,7 @@ export const Sidebar = ({
 
                 <div>
                   <p>Create Organization</p>
-                  <p className="text-[10px] font-normal text-slate-400">
+                  <p className={`text-[10px] font-normal ${secondaryText}`}>
                     Add another workspace
                   </p>
                 </div>
@@ -288,7 +353,12 @@ export const Sidebar = ({
         <nav className="sidebar-scrollbar min-h-0 flex-1 space-y-7 overflow-y-auto overscroll-contain px-4 pb-5">
           {config.sections.map((section) => (
             <div key={section.title}>
-              <h3 className="mb-3 px-3 text-[10px] font-bold tracking-[1.5px] text-slate-400">
+              <h3
+                className={`
+                  mb-3 px-3 text-[10px] font-bold
+                  tracking-[1.5px] ${secondaryText}
+                `}
+              >
                 {section.title}
               </h3>
 
@@ -303,11 +373,16 @@ export const Sidebar = ({
                       to={path}
                       end={item.path === "overview"}
                       className={({ isActive }) =>
-                        `group flex items-center justify-between rounded-xl px-3 py-3 text-sm transition-all ${
-                          isActive
-                            ? "bg-purple-500/15 font-semibold text-purple-400"
-                            : "text-slate-300 hover:bg-slate-800 hover:text-purple-400"
-                        }`
+                        `
+                          group flex items-center justify-between
+                          rounded-xl px-3 py-3 text-sm
+                          transition-all
+                          ${
+                            isActive
+                              ? "bg-purple-500/15 font-semibold text-purple-500"
+                              : `${normalText} ${hoverBg} hover:text-purple-500`
+                          }
+                        `
                       }
                     >
                       {({ isActive }) => (
@@ -338,18 +413,29 @@ export const Sidebar = ({
         </nav>
 
         {/* User Profile */}
-        <div className="shrink-0 border-t border-slate-800 bg-slate-900 p-4">
+        <div
+          className={`
+            shrink-0 border-t p-4 transition-colors
+            ${borderColor} ${profileBg}
+          `}
+        >
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xs font-bold text-white">
+            <div
+              className={`
+                flex h-10 w-10 shrink-0 items-center justify-center
+                rounded-full text-xs font-bold
+                ${avatarBg} ${primaryText}
+              `}
+            >
               {initials}
             </div>
 
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-bold text-white">
+              <p className={`truncate text-xs font-bold ${primaryText}`}>
                 {fullName}
               </p>
 
-              <p className="text-[10px] font-medium text-purple-400">
+              <p className="text-[10px] font-medium text-purple-500">
                 {config.label}
               </p>
             </div>
@@ -357,7 +443,7 @@ export const Sidebar = ({
             <button
               type="button"
               aria-label="More profile options"
-              className="text-slate-400 transition hover:text-white"
+              className={`${secondaryText} transition hover:text-purple-500`}
             >
               <MoreHorizontal size={20} />
             </button>
@@ -365,7 +451,7 @@ export const Sidebar = ({
         </div>
       </aside>
 
-      {/* Modal outside sidebar */}
+      {/* Create Organization Modal */}
       <CreateOrganization
         isOpen={createOrgOpen}
         onClose={() => setCreateOrgOpen(false)}
