@@ -1,5 +1,4 @@
-
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import {
   BarChart3,
@@ -19,6 +18,8 @@ import {
   getOwnerTasks,
   getOwnerMembers,
 } from "../../../Services/OwnerServices";
+
+const LOADING_DURATION = 1000;
 
 // ================= STAT CARD CONFIGURATION =================
 
@@ -104,10 +105,91 @@ const getId = (value) => {
   return String(value);
 };
 
+// ================= SKELETONS =================
+
+const PerformanceSkeleton = ({ isDark }) => {
+  const bar = isDark ? "bg-slate-600/75" : "bg-slate-200/90";
+
+  return (
+    <div className="mt-7 space-y-6">
+      {[0, 1, 2, 3].map((item) => (
+        <div key={item} className="space-y-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className={`h-4 w-40 animate-pulse rounded ${bar}`} />
+            <div className={`h-4 w-10 animate-pulse rounded ${bar}`} />
+          </div>
+          <div className={`h-2.5 w-full animate-pulse rounded-full ${bar}`} />
+        </div>
+      ))}
+    </div>
+  );
+};
+
+const ReportsSkeleton = ({ colors, cardStyle, isDark }) => {
+  const bar = isDark ? "bg-slate-600/75" : "bg-slate-200/90";
+
+  return (
+    <div
+      aria-busy="true"
+      aria-label="Loading reports and analytics"
+      className="min-h-full space-y-6 px-4 py-5 sm:px-5"
+      style={{
+        backgroundColor: colors.pageBg,
+        color: colors.heading,
+      }}
+    >
+      {/* Header skeleton */}
+      <div className="space-y-2">
+        <div className={`h-8 w-56 animate-pulse rounded-lg ${bar}`} />
+        <div className={`h-4 w-80 max-w-full animate-pulse rounded ${bar}`} />
+      </div>
+
+      {/* Toolbar skeleton */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-2">
+          <div className={`h-4 w-44 animate-pulse rounded ${bar}`} />
+          <div className={`h-3 w-64 animate-pulse rounded ${bar}`} />
+        </div>
+        <div className={`h-9 w-24 animate-pulse rounded-lg ${bar}`} />
+      </div>
+
+      {/* Stat cards skeleton */}
+      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((idx) => (
+          <div key={idx} className="rounded-2xl border p-5" style={cardStyle}>
+            <div className="flex items-center justify-between">
+              <div className={`h-11 w-11 animate-pulse rounded-xl ${bar}`} />
+              <div className={`h-8 w-16 animate-pulse rounded-lg ${bar}`} />
+            </div>
+            <div className={`mt-4 h-4 w-32 animate-pulse rounded ${bar}`} />
+            <div className={`mt-2 h-3 w-36 animate-pulse rounded ${bar}`} />
+          </div>
+        ))}
+      </div>
+
+      {/* Analytics cards skeleton */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        {[0, 1].map((idx) => (
+          <div key={idx} className="rounded-2xl border p-5 sm:p-6" style={cardStyle}>
+            <div className="flex items-center gap-3">
+              <div className={`h-10 w-10 animate-pulse rounded-lg ${bar}`} />
+              <div className="space-y-2">
+                <div className={`h-5 w-40 animate-pulse rounded ${bar}`} />
+                <div className={`h-3.5 w-52 animate-pulse rounded ${bar}`} />
+              </div>
+            </div>
+            <PerformanceSkeleton isDark={isDark} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
 // ================= REPORTS COMPONENT =================
 
 export const Reports = () => {
-  const { organizationId } = useOutletContext();
+  const { organizationId } = useOutletContext() || {};
   const { theme } = useTheme();
 
   const isDark = theme === "dark";
@@ -117,7 +199,11 @@ export const Reports = () => {
   const [members, setMembers] = useState([]);
 
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+
+  const loadingTimeoutRef = useRef(null);
+  const requestIdRef = useRef(0);
 
   // ================= THEME COLORS =================
 
@@ -152,59 +238,104 @@ export const Reports = () => {
     transition: "background-color 200ms ease, border-color 200ms ease",
   };
 
+  useEffect(() => {
+    return () => {
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current);
+      }
+    };
+  }, []);
+
   // ================= FETCH REPORTS =================
 
-  const fetchReports = useCallback(async () => {
-    if (!organizationId) {
-      setProjects([]);
-      setTasks([]);
-      setMembers([]);
-      setLoading(false);
-      return;
-    }
+  const fetchReports = useCallback(
+    async ({ isRefresh = false } = {}) => {
+      const currentRequestId = ++requestIdRef.current;
 
-    try {
-      setLoading(true);
-      setError("");
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current);
+        loadingTimeoutRef.current = null;
+      }
 
-      const [
-        projectResponse,
-        taskResponse,
-        memberResponse,
-      ] = await Promise.all([
-        getOwnerProjects(organizationId),
-        getOwnerTasks(organizationId),
-        getOwnerMembers(organizationId),
-      ]);
+      if (!organizationId) {
+        setProjects([]);
+        setTasks([]);
+        setMembers([]);
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
 
-      const projectList = normalizeList(projectResponse, [
-        "projects",
-      ]);
+      const startTime = Date.now();
 
-      const taskList = normalizeList(taskResponse, [
-        "tasks",
-      ]);
+      try {
+        if (isRefresh) {
+          setRefreshing(true);
+        } else {
+          setLoading(true);
+        }
+        setError("");
 
-      const memberList = normalizeList(memberResponse, [
-        "members",
-      ]);
+        const [
+          projectResponse,
+          taskResponse,
+          memberResponse,
+        ] = await Promise.all([
+          getOwnerProjects(organizationId),
+          getOwnerTasks(organizationId),
+          getOwnerMembers(organizationId),
+        ]);
 
-      setProjects(projectList);
-      setTasks(taskList);
-      setMembers(memberList);
-    } catch (err) {
-      setError(
-        err.response?.data?.message ||
-          "Unable to fetch organization reports."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [organizationId]);
+        if (currentRequestId !== requestIdRef.current) return;
+
+        const projectList = normalizeList(projectResponse, ["projects"]);
+        const taskList = normalizeList(taskResponse, ["tasks"]);
+        const memberList = normalizeList(memberResponse, ["members"]);
+
+        setProjects(projectList);
+        setTasks(taskList);
+        setMembers(memberList);
+      } catch (err) {
+        if (currentRequestId !== requestIdRef.current) return;
+
+        setError(
+          err?.response?.data?.message ||
+            "Unable to fetch organization reports."
+        );
+      } finally {
+        if (currentRequestId !== requestIdRef.current) return;
+
+        setRefreshing(false);
+
+        if (!isRefresh) {
+          const elapsedTime = Date.now() - startTime;
+          const remainingTime = Math.max(0, LOADING_DURATION - elapsedTime);
+
+          loadingTimeoutRef.current = setTimeout(() => {
+            setLoading(false);
+            loadingTimeoutRef.current = null;
+          }, remainingTime);
+        } else {
+          setLoading(false);
+        }
+      }
+    },
+    [organizationId]
+  );
 
   useEffect(() => {
-    fetchReports();
+    fetchReports({ isRefresh: false });
   }, [fetchReports]);
+
+  if (loading) {
+    return (
+      <ReportsSkeleton
+        colors={colors}
+        cardStyle={cardStyle}
+        isDark={isDark}
+      />
+    );
+  }
 
   // ================= STATISTICS =================
 
@@ -212,8 +343,7 @@ export const Reports = () => {
   const totalTasks = tasks.length;
 
   const completedProjects = projects.filter(
-    (project) =>
-      project.status?.toLowerCase() === "completed"
+    (project) => project.status?.toLowerCase() === "completed"
   ).length;
 
   const completedTasks = tasks.filter(
@@ -221,20 +351,15 @@ export const Reports = () => {
   ).length;
 
   const activeMembers = members.filter(
-    (member) =>
-      member.status?.toLowerCase() === "active"
+    (member) => member.status?.toLowerCase() === "active"
   ).length;
 
   const projectCompletion = totalProjects
-    ? Math.round(
-        (completedProjects / totalProjects) * 100
-      )
+    ? Math.round((completedProjects / totalProjects) * 100)
     : 0;
 
   const taskCompletion = totalTasks
-    ? Math.round(
-        (completedTasks / totalTasks) * 100
-      )
+    ? Math.round((completedTasks / totalTasks) * 100)
     : 0;
 
   // ================= MEMBER PRODUCTIVITY =================
@@ -244,11 +369,10 @@ export const Reports = () => {
 
     if (!userId) return [];
 
-    return tasks.filter((task) =>
-      Array.isArray(task.assignees) &&
-      task.assignees.some(
-        (assignee) => getId(assignee) === userId
-      )
+    return tasks.filter(
+      (task) =>
+        Array.isArray(task.assignees) &&
+        task.assignees.some((assignee) => getId(assignee) === userId)
     );
   };
 
@@ -262,18 +386,14 @@ export const Reports = () => {
         (task) => task.status?.toLowerCase() === "done"
       ).length;
 
-      return (
-        (completed / assignedTasks.length) * 100
-      );
+      return (completed / assignedTasks.length) * 100;
     })
     .filter((rate) => rate !== null);
 
   const teamProductivity = memberRates.length
     ? Math.round(
-        memberRates.reduce(
-          (total, rate) => total + rate,
-          0
-        ) / memberRates.length
+        memberRates.reduce((total, rate) => total + rate, 0) /
+          memberRates.length
       )
     : 0;
 
@@ -291,9 +411,7 @@ export const Reports = () => {
     ).length;
 
     const progress = projectTasks.length
-      ? Math.round(
-          (completed / projectTasks.length) * 100
-        )
+      ? Math.round((completed / projectTasks.length) * 100)
       : project.status?.toLowerCase() === "completed"
         ? 100
         : 0;
@@ -316,25 +434,18 @@ export const Reports = () => {
       ).length;
 
       const productivity = assignedTasks.length
-        ? Math.round(
-            (completed / assignedTasks.length) * 100
-          )
+        ? Math.round((completed / assignedTasks.length) * 100)
         : 0;
 
       return {
         id: getId(member),
-        name:
-          member.user?.name ||
-          member.name ||
-          "Unknown Member",
+        name: member.user?.name || member.name || "Unknown Member",
         totalTasks: assignedTasks.length,
         productivity,
       };
     })
     .filter((member) => member.totalTasks > 0)
-    .sort(
-      (a, b) => b.productivity - a.productivity
-    )
+    .sort((a, b) => b.productivity - a.productivity)
     .slice(0, 5);
 
   // ================= STAT VALUES =================
@@ -376,10 +487,7 @@ export const Reports = () => {
         <ClipboardList size={24} />
       </div>
 
-      <p
-        className="text-sm"
-        style={{ color: colors.muted }}
-      >
+      <p className="text-sm" style={{ color: colors.muted }}>
         {message}
       </p>
     </div>
@@ -399,17 +507,11 @@ export const Reports = () => {
       {/* ================= PAGE HEADER ================= */}
 
       <div>
-        <h1
-          className="text-2xl font-bold"
-          style={{ color: colors.heading }}
-        >
+        <h1 className="text-2xl font-bold" style={{ color: colors.heading }}>
           Reports & Analytics
         </h1>
 
-        <p
-          className="mt-1 text-sm"
-          style={{ color: colors.muted }}
-        >
+        <p className="mt-1 text-sm" style={{ color: colors.muted }}>
           Analyze organization performance and productivity.
         </p>
       </div>
@@ -418,24 +520,19 @@ export const Reports = () => {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p
-            className="text-sm font-medium"
-            style={{ color: colors.body }}
-          >
+          <p className="text-sm font-medium" style={{ color: colors.body }}>
             Organization Performance
           </p>
 
-          <p
-            className="mt-1 text-xs"
-            style={{ color: colors.subtle }}
-          >
+          <p className="mt-1 text-xs" style={{ color: colors.subtle }}>
             Overview of projects, tasks and team activity.
           </p>
         </div>
 
         <button
-          onClick={fetchReports}
-          disabled={loading}
+          type="button"
+          onClick={() => fetchReports({ isRefresh: true })}
+          disabled={refreshing}
           style={{
             backgroundColor: colors.buttonBg,
             border: `1px solid ${colors.buttonBorder}`,
@@ -445,7 +542,7 @@ export const Reports = () => {
         >
           <RefreshCw
             size={16}
-            className={loading ? "animate-spin" : ""}
+            className={refreshing ? "animate-spin" : ""}
           />
           Refresh
         </button>
@@ -494,7 +591,7 @@ export const Reports = () => {
                   className="text-2xl font-bold"
                   style={{ color: colors.heading }}
                 >
-                  {loading ? "..." : statValues[card.key]}
+                  {statValues[card.key]}
                 </span>
               </div>
 
@@ -505,10 +602,7 @@ export const Reports = () => {
                 {card.title}
               </h3>
 
-              <p
-                className="mt-1 text-xs"
-                style={{ color: colors.subtle }}
-              >
+              <p className="mt-1 text-xs" style={{ color: colors.subtle }}>
                 Organization statistics
               </p>
             </div>
@@ -519,43 +613,26 @@ export const Reports = () => {
       {/* ================= ANALYTICS ================= */}
 
       <div className="grid gap-6 lg:grid-cols-2">
-
         {/* PROJECT PERFORMANCE */}
 
-        <div
-          className="rounded-2xl border p-5 sm:p-6"
-          style={cardStyle}
-        >
+        <div className="rounded-2xl border p-5 sm:p-6" style={cardStyle}>
           <div className="flex items-center gap-3">
             <div className="rounded-lg bg-purple-500/10 p-2 text-purple-500">
               <BarChart3 size={21} />
             </div>
 
             <div>
-              <h2
-                className="font-bold"
-                style={{ color: colors.heading }}
-              >
+              <h2 className="font-bold" style={{ color: colors.heading }}>
                 Project Performance
               </h2>
 
-              <p
-                className="mt-1 text-xs"
-                style={{ color: colors.muted }}
-              >
+              <p className="mt-1 text-xs" style={{ color: colors.muted }}>
                 Completion progress by project.
               </p>
             </div>
           </div>
 
-          {loading ? (
-            <p
-              className="mt-6 text-sm"
-              style={{ color: colors.muted }}
-            >
-              Loading project performance...
-            </p>
-          ) : projectPerformance.length === 0 ? (
+          {projectPerformance.length === 0 ? (
             <EmptyState message="No project data available." />
           ) : (
             <div className="mt-7 space-y-6">
@@ -586,40 +663,24 @@ export const Reports = () => {
 
         {/* TEAM PRODUCTIVITY */}
 
-        <div
-          className="rounded-2xl border p-5 sm:p-6"
-          style={cardStyle}
-        >
+        <div className="rounded-2xl border p-5 sm:p-6" style={cardStyle}>
           <div className="flex items-center gap-3">
             <div className="rounded-lg bg-green-500/10 p-2 text-green-500">
               <TrendingUp size={21} />
             </div>
 
             <div>
-              <h2
-                className="font-bold"
-                style={{ color: colors.heading }}
-              >
+              <h2 className="font-bold" style={{ color: colors.heading }}>
                 Team Productivity
               </h2>
 
-              <p
-                className="mt-1 text-xs"
-                style={{ color: colors.muted }}
-              >
+              <p className="mt-1 text-xs" style={{ color: colors.muted }}>
                 Top five members by task completion.
               </p>
             </div>
           </div>
 
-          {loading ? (
-            <p
-              className="mt-6 text-sm"
-              style={{ color: colors.muted }}
-            >
-              Loading team productivity...
-            </p>
-          ) : teamPerformance.length === 0 ? (
+          {teamPerformance.length === 0 ? (
             <EmptyState message="No assigned task data available." />
           ) : (
             <div className="mt-7 space-y-6">
@@ -657,7 +718,6 @@ export const Reports = () => {
           )}
         </div>
       </div>
-
     </div>
   );
 };

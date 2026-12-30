@@ -1,5 +1,4 @@
-
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import {
   ShieldCheck,
@@ -13,6 +12,8 @@ import {
 
 import { useTheme } from "../../../Context/ThemeContext";
 import { getOwnerMembers } from "../../../Services/OwnerServices";
+
+const LOADING_DURATION = 1000;
 
 // ================= ROLE CONFIGURATION =================
 
@@ -51,17 +52,100 @@ const roles = [
   },
 ];
 
+// ================= SKELETON =================
+
+const PermissionsSkeleton = ({ colors, cardStyle, innerCardStyle, barClass }) => (
+  <div
+    aria-busy="true"
+    aria-label="Loading roles and permissions"
+    className="min-h-full space-y-6 px-4 py-5 sm:px-5"
+    style={{
+      backgroundColor: colors.pageBg,
+      color: colors.heading,
+    }}
+  >
+    {/* Header skeleton */}
+    <div className="space-y-2">
+      <div className={`h-8 w-52 ${barClass}`} />
+      <div className={`h-4 w-72 max-w-full ${barClass}`} />
+    </div>
+
+    {/* Role summary cards skeleton */}
+    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      {roles.map((role) => (
+        <div key={role.key} className="rounded-2xl border p-5" style={cardStyle}>
+          <div className="flex items-center justify-between">
+            <div className={`h-11 w-11 rounded-xl ${barClass}`} />
+            <div className={`h-8 w-10 ${barClass}`} />
+          </div>
+          <div className={`mt-4 h-5 w-24 ${barClass}`} />
+          <div className={`mt-2 h-4 w-full ${barClass}`} />
+          <div className={`mt-4 h-3.5 w-28 ${barClass}`} />
+        </div>
+      ))}
+    </div>
+
+    {/* Overview card skeleton */}
+    <div className="rounded-2xl border p-5 sm:p-6" style={cardStyle}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-2">
+          <div className={`h-5 w-56 ${barClass}`} />
+          <div className={`h-4 w-72 max-w-full ${barClass}`} />
+        </div>
+        <div className={`h-9 w-24 rounded-lg ${barClass}`} />
+      </div>
+
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        {[0, 1].map((idx) => (
+          <div key={idx} className="rounded-xl p-5" style={innerCardStyle}>
+            <div className={`h-4 w-36 ${barClass}`} />
+            <div className={`mt-3 h-9 w-16 ${barClass}`} />
+          </div>
+        ))}
+      </div>
+    </div>
+
+    {/* Role access levels skeleton */}
+    <div className="rounded-2xl border p-5 sm:p-6" style={cardStyle}>
+      <div className={`h-5 w-40 ${barClass}`} />
+      <div className={`mt-2 h-4 w-72 max-w-full ${barClass}`} />
+
+      <div className="mt-5 divide-y divide-slate-200/60 dark:divide-slate-700/60">
+        {roles.map((role) => (
+          <div
+            key={role.key}
+            className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="flex items-center gap-3">
+              <div className={`h-10 w-10 rounded-lg ${barClass}`} />
+              <div className="space-y-2">
+                <div className={`h-4 w-28 ${barClass}`} />
+                <div className={`h-3.5 w-60 ${barClass}`} />
+              </div>
+            </div>
+            <div className={`h-4 w-16 ${barClass}`} />
+          </div>
+        ))}
+      </div>
+    </div>
+  </div>
+);
+
 // ================= PERMISSIONS COMPONENT =================
 
 export const Permissions = () => {
-  const { organizationId } = useOutletContext();
+  const { organizationId } = useOutletContext() || {};
   const { theme } = useTheme();
 
   const isDark = theme === "dark";
 
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+
+  const loadingTimeoutRef = useRef(null);
+  const requestIdRef = useRef(0);
 
   // ================= THEME COLORS =================
 
@@ -88,44 +172,86 @@ export const Permissions = () => {
     errorText: isDark ? "#fca5a5" : "#dc2626",
   };
 
+  useEffect(() => {
+    return () => {
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current);
+      }
+    };
+  }, []);
+
   // ================= FETCH MEMBERS =================
 
-  const fetchMembers = useCallback(async () => {
-    if (!organizationId) {
-      setMembers([]);
-      setLoading(false);
-      return;
-    }
+  const fetchMembers = useCallback(
+    async ({ isRefresh = false } = {}) => {
+      const currentRequestId = ++requestIdRef.current;
 
-    try {
-      setLoading(true);
-      setError("");
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current);
+        loadingTimeoutRef.current = null;
+      }
 
-      const response = await getOwnerMembers(organizationId);
+      if (!organizationId) {
+        setMembers([]);
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
 
-      const data = response?.data;
+      const startTime = Date.now();
 
-      const memberList = Array.isArray(data)
-        ? data
-        : Array.isArray(data?.members)
-          ? data.members
-          : Array.isArray(response?.members)
-            ? response.members
-            : [];
+      try {
+        if (isRefresh) {
+          setRefreshing(true);
+        } else {
+          setLoading(true);
+        }
+        setError("");
 
-      setMembers(memberList);
-    } catch (err) {
-      setError(
-        err.response?.data?.message ||
-          "Failed to load organization roles."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [organizationId]);
+        const response = await getOwnerMembers(organizationId);
+        if (currentRequestId !== requestIdRef.current) return;
+
+        const data = response?.data;
+
+        const memberList = Array.isArray(data)
+          ? data
+          : Array.isArray(data?.members)
+            ? data.members
+            : Array.isArray(response?.members)
+              ? response.members
+              : [];
+
+        setMembers(memberList);
+      } catch (err) {
+        if (currentRequestId !== requestIdRef.current) return;
+
+        setError(
+          err?.response?.data?.message ||
+            "Failed to load organization roles."
+        );
+      } finally {
+        if (currentRequestId !== requestIdRef.current) return;
+
+        setRefreshing(false);
+
+        if (!isRefresh) {
+          const elapsedTime = Date.now() - startTime;
+          const remainingTime = Math.max(0, LOADING_DURATION - elapsedTime);
+
+          loadingTimeoutRef.current = setTimeout(() => {
+            setLoading(false);
+            loadingTimeoutRef.current = null;
+          }, remainingTime);
+        } else {
+          setLoading(false);
+        }
+      }
+    },
+    [organizationId]
+  );
 
   useEffect(() => {
-    fetchMembers();
+    fetchMembers({ isRefresh: false });
   }, [fetchMembers]);
 
   // ================= ROLE COUNTS =================
@@ -155,6 +281,21 @@ export const Permissions = () => {
     backgroundColor: colors.innerBg,
     borderRadius: "12px",
   };
+
+  const skeletonBarClass = isDark
+    ? "animate-pulse rounded bg-slate-600/75"
+    : "animate-pulse rounded bg-slate-200/90";
+
+  if (loading) {
+    return (
+      <PermissionsSkeleton
+        colors={colors}
+        cardStyle={cardStyle}
+        innerCardStyle={innerCardStyle}
+        barClass={skeletonBarClass}
+      />
+    );
+  }
 
   // ================= UI =================
 
@@ -226,7 +367,7 @@ export const Permissions = () => {
                   className="text-2xl font-bold"
                   style={{ color: colors.heading }}
                 >
-                  {loading ? "—" : getRoleCount(role.key)}
+                  {getRoleCount(role.key)}
                 </span>
               </div>
 
@@ -279,8 +420,9 @@ export const Permissions = () => {
           </div>
 
           <button
-            onClick={fetchMembers}
-            disabled={loading}
+            type="button"
+            onClick={() => fetchMembers({ isRefresh: true })}
+            disabled={refreshing}
             style={{
               backgroundColor: colors.buttonBg,
               border: `1px solid ${colors.buttonBorder}`,
@@ -290,7 +432,7 @@ export const Permissions = () => {
           >
             <RefreshCw
               size={15}
-              className={loading ? "animate-spin" : ""}
+              className={refreshing ? "animate-spin" : ""}
             />
             Refresh
           </button>
@@ -315,7 +457,7 @@ export const Permissions = () => {
               className="mt-3 text-3xl font-bold"
               style={{ color: colors.heading }}
             >
-              {loading ? "—" : totalActiveMembers}
+              {totalActiveMembers}
             </p>
           </div>
 
@@ -342,7 +484,7 @@ export const Permissions = () => {
 
         {/* EMPTY STATE */}
 
-        {!loading && members.length === 0 && !error && (
+        {members.length === 0 && !error && (
           <div className="mt-5 flex items-center gap-2">
             <User size={17} style={{ color: colors.subtle }} />
 
@@ -421,9 +563,7 @@ export const Permissions = () => {
                   className="text-sm font-medium"
                   style={{ color: colors.muted }}
                 >
-                  {loading
-                    ? "Loading..."
-                    : `${getRoleCount(role.key)} active`}
+                  {`${getRoleCount(role.key)} active`}
                 </span>
               </div>
             );

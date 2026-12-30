@@ -138,73 +138,92 @@ export const MemberDashboard = () => {
     : "text-slate-500";
 
   // Fetch dashboard information from backend.
-  const fetchDashboardData = useCallback(async () => {
-    if (!organizationId) {
-      setLoading(false);
-      setError("Organization information is unavailable.");
+  
+const LOADING_DURATION = 1000;
+
+const fetchDashboardData = useCallback(async () => {
+  if (!organizationId) {
+    setLoading(false);
+    setError("Organization information is unavailable.");
+    return;
+  }
+
+  const startTime = Date.now();
+
+  try {
+    setLoading(true);
+    setError("");
+    setAccessDenied(false);
+
+    const [
+      taskResponse,
+      projectResponse,
+      activityResponse,
+    ] = await Promise.all([
+      getMyOrganizationTasks(organizationId),
+      getMemberProjects(organizationId),
+      getMemberActivities(organizationId),
+    ]);
+
+    const fetchedTasks = taskResponse?.tasks || [];
+    const fetchedProjects = projectResponse?.projects || [];
+    const fetchedActivities = activityResponse?.data || [];
+
+    setTasks(
+      fetchedTasks.map((task) => ({
+        ...task,
+        id: task._id,
+        statusLabel: statusLabels[task.status] || task.status,
+        projectName: getProjectName(
+          task.project || task.projectId
+        ),
+      }))
+    );
+
+    setProjects(fetchedProjects);
+    setActivities(fetchedActivities);
+
+  } catch (err) {
+    console.error(
+      "Member dashboard error:",
+      err.response?.data || err
+    );
+
+    const statusCode = err.response?.status;
+    const message = err.response?.data?.message || "";
+
+    if (
+      statusCode === 403 &&
+      message.toLowerCase().includes(
+        "active member of this organization"
+      )
+    ) {
+      setAccessDenied(true);
+      setTasks([]);
+      setProjects([]);
+      setActivities([]);
+      setError("");
       return;
     }
 
-    try {
-      setLoading(true);
-      setError("");
-      setAccessDenied(false);
+    setError(
+      message || "Failed to load dashboard information."
+    );
 
-      const [taskResponse, projectResponse, activityResponse] =
-        await Promise.all([
-          getMyOrganizationTasks(organizationId),
-          getMemberProjects(organizationId),
-          getMemberActivities(organizationId),
-        ]);
+  } finally {
+    const elapsedTime = Date.now() - startTime;
 
-      const fetchedTasks = taskResponse?.tasks || [];
-      const fetchedProjects = projectResponse?.projects || [];
-      const fetchedActivities = activityResponse?.data || [];
+    const remainingTime = Math.max(
+      0,
+      LOADING_DURATION - elapsedTime
+    );
 
-      setTasks(
-        fetchedTasks.map((task) => ({
-          ...task,
-          id: task._id,
-          statusLabel: statusLabels[task.status] || task.status,
-          projectName: getProjectName(
-            task.project || task.projectId
-          ),
-        }))
-      );
-
-      setProjects(fetchedProjects);
-      setActivities(fetchedActivities);
-    } catch (err) {
-      console.error(
-        "Member dashboard error:",
-        err.response?.data || err
-      );
-
-      const statusCode = err.response?.status;
-      const message = err.response?.data?.message || "";
-
-      // A removed or inactive organization member must not see dashboard data.
-      if (
-        statusCode === 403 &&
-        message.toLowerCase().includes(
-          "active member of this organization"
-        )
-      ) {
-        setAccessDenied(true);
-        setTasks([]);
-        setProjects([]);
-        setActivities([]);
-        setError("");
-        return;
-      }
-
-      setError(
-        message || "Failed to load dashboard information."
-      );
-    } finally {
+    setTimeout(() => {
       setLoading(false);
-    }
-  }, [organizationId]);
+    }, remainingTime);
+  }
+}, [organizationId]);
+
 
   useEffect(() => {
     fetchDashboardData();

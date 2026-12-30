@@ -48,10 +48,12 @@ export const Topbar = ({
   const isOwner = role === "owner";
   const isDark = theme === "dark";
 
+  // Workspace name
   const workspaceName = isOwner
     ? organizationName || teamName
     : teamName;
 
+  // Current page
   const pageName = location.pathname
     .split("/")
     .filter(Boolean)
@@ -63,7 +65,13 @@ export const Topbar = ({
     ? pageName.charAt(0).toUpperCase() + pageName.slice(1)
     : "Overview";
 
-  const fullName = user.name || "Team Member";
+  // User details
+  const fullName =
+    user.name ||
+    user.fullName ||
+    user.username ||
+    user.email ||
+    "Team Member";
 
   const initials = fullName
     .split(" ")
@@ -79,7 +87,8 @@ export const Topbar = ({
     member: "Team Member",
   }[role] || "Team Member";
 
-  // Close profile dropdown when clicking outside
+  // ================= CLOSE PROFILE ON OUTSIDE CLICK =================
+
   useEffect(() => {
     const handleOutsideClick = (event) => {
       if (
@@ -100,12 +109,19 @@ export const Topbar = ({
     };
   }, []);
 
-  // Theme toggle
+  // Close dropdown on route change
+  useEffect(() => {
+    setProfileOpen(false);
+  }, [location.pathname]);
+
+  // ================= THEME TOGGLE =================
+
   const handleThemeToggle = () => {
     toggleTheme();
   };
 
-  // Logout
+  // ================= LOGOUT =================
+
   const handleLogout = () => {
     logoutUser();
     dispatch(logout());
@@ -115,8 +131,17 @@ export const Topbar = ({
     navigate("/login", { replace: true });
   };
 
-  // Compact mobile layout uses a div instead of another header
   const HeaderTag = compact ? "div" : "header";
+
+  // ================= THEME CLASSES =================
+
+  const headerTheme = isDark
+    ? "border-slate-800 bg-slate-920 text-slate-100"
+    : "border-slate-200 bg-white text-slate-800";
+
+  const dropdownTheme = isDark
+    ? "border-slate-700 bg-slate-900 text-slate-100"
+    : "border-slate-200 bg-white text-slate-800";
 
   return (
     <>
@@ -124,14 +149,11 @@ export const Topbar = ({
         className={
           compact
             ? "relative flex h-auto w-auto shrink-0 items-center justify-end border-0 bg-transparent p-0"
-            : `sticky top-0 z-30 flex h-[77px] w-full items-center justify-between gap-4 border-b px-5 sm:px-8 transition-colors duration-200 ${
-                isDark
-                  ? "border-slate-700 bg-slate-50 text-white"
-                  : "border-slate-200 bg-white text-slate-800"
-              }`
+            : `sticky top-0 z-30 flex h-[77px] w-full items-center justify-between gap-4 border-b px-5 sm:px-8 transition-colors duration-200 ${headerTheme}`
         }
       >
-        {/* Breadcrumb - Desktop only */}
+        {/* ================= BREADCRUMB ================= */}
+
         {!compact && (
           <div className="hidden min-w-0 items-center gap-3 text-sm sm:flex">
             <span className="shrink-0 text-slate-400">
@@ -148,7 +170,9 @@ export const Topbar = ({
 
             <span
               className={`truncate font-semibold capitalize ${
-                isDark ? "text-white" : "text-slate-800"
+                isDark
+                  ? "text-white"
+                  : "text-slate-800"
               }`}
             >
               {title}
@@ -156,13 +180,15 @@ export const Topbar = ({
           </div>
         )}
 
-        {/* Right Actions */}
+        {/* ================= RIGHT ACTIONS ================= */}
+
         <div
           className={`ml-auto flex min-w-0 shrink-0 items-center ${
             compact ? "gap-2" : "gap-3"
           }`}
         >
-          {/* Search - Desktop only */}
+          {/* SEARCH */}
+
           {!compact && (
             <div
               className={`hidden w-64 items-center gap-2 rounded-xl border px-3 py-3 md:flex ${
@@ -192,7 +218,8 @@ export const Topbar = ({
             </div>
           )}
 
-          {/* Notifications */}
+          {/* NOTIFICATIONS */}
+
           <button
             type="button"
             aria-label="Notifications"
@@ -210,23 +237,28 @@ export const Topbar = ({
             )}
           </button>
 
-          {/* Invite Members - Desktop only */}
-          {!compact && (role === "owner" || role === "leader") && (
-            <button
-              type="button"
-              onClick={() => setInviteOpen(true)}
-              className="hidden items-center gap-2 rounded-xl bg-purple-600 px-4 py-3 text-xs font-bold text-white shadow-lg transition hover:bg-purple-700 sm:flex"
-            >
-              <UserPlus size={17} />
-              Invite Members
-            </button>
-          )}
+          {/* INVITE MEMBERS */}
 
-          {/* User Profile */}
+          {!compact &&
+            (role === "owner" || role === "leader") && (
+              <button
+                type="button"
+                onClick={() => setInviteOpen(true)}
+                className="hidden items-center gap-2 rounded-xl bg-purple-600 px-4 py-3 text-xs font-bold text-white shadow-lg transition hover:bg-purple-700 sm:flex"
+              >
+                <UserPlus size={17} />
+                Invite Members
+              </button>
+            )}
+
+          {/* ================= USER PROFILE ================= */}
+
           <div className="relative shrink-0" ref={profileRef}>
             <button
               type="button"
-              onClick={() => setProfileOpen((prev) => !prev)}
+              onClick={() =>
+                setProfileOpen((prev) => !prev)
+              }
               aria-expanded={profileOpen}
               aria-label="Open profile menu"
               className={`flex shrink-0 items-center gap-2 rounded-xl transition ${
@@ -244,7 +276,9 @@ export const Topbar = ({
               <div className="hidden text-left lg:block">
                 <p
                   className={`text-xs font-bold ${
-                    isDark ? "text-white" : "text-slate-800"
+                    isDark
+                      ? "text-white"
+                      : "text-slate-800"
                   }`}
                 >
                   {fullName}
@@ -259,22 +293,24 @@ export const Topbar = ({
                 <ChevronDown
                   size={16}
                   className={`hidden transition-transform lg:block ${
-                    isDark ? "text-slate-400" : "text-slate-500"
-                  } ${profileOpen ? "rotate-180" : ""}`}
+                    isDark
+                      ? "text-slate-400"
+                      : "text-slate-500"
+                  } ${
+                    profileOpen ? "rotate-180" : ""
+                  }`}
                 />
               )}
             </button>
 
-            {/* Profile Dropdown */}
+            {/* ================= PROFILE DROPDOWN ================= */}
+
             {profileOpen && (
               <div
-                className={`absolute right-0 top-full z-[60] mt-3 w-64 overflow-hidden rounded-2xl border shadow-xl ${
-                  isDark
-                    ? "border-slate-700 bg-slate-900"
-                    : "border-slate-200 bg-white"
-                }`}
+                className={`absolute right-0 top-full z-[60] mt-3 w-64 overflow-hidden rounded-2xl border shadow-xl ${dropdownTheme}`}
               >
-                {/* User Details */}
+                {/* USER DETAILS */}
+
                 <div
                   className={`border-b px-4 py-4 ${
                     isDark
@@ -284,7 +320,9 @@ export const Topbar = ({
                 >
                   <p
                     className={`text-sm font-bold ${
-                      isDark ? "text-white" : "text-slate-800"
+                      isDark
+                        ? "text-white"
+                        : "text-slate-800"
                     }`}
                   >
                     {fullName}
@@ -295,11 +333,13 @@ export const Topbar = ({
                   </p>
                 </div>
 
-                {/* Theme Toggle */}
+                {/* THEME TOGGLE */}
+
                 <div className="p-2">
                   <button
                     type="button"
                     onClick={handleThemeToggle}
+                    aria-label="Toggle color theme"
                     className={`flex w-full items-center justify-between rounded-xl px-3 py-3 text-sm transition ${
                       isDark
                         ? "text-slate-200 hover:bg-slate-800"
@@ -308,26 +348,40 @@ export const Topbar = ({
                   >
                     <span className="flex items-center gap-3">
                       {isDark ? (
-                        <Sun size={18} className="text-amber-400" />
+                        <Sun
+                          size={18}
+                          className="text-amber-400"
+                        />
                       ) : (
-                        <Moon size={18} className="text-slate-500" />
+                        <Moon
+                          size={18}
+                          className="text-slate-500"
+                        />
                       )}
 
                       {isDark ? "Light Mode" : "Dark Mode"}
                     </span>
 
+                    {/* SWITCH */}
+
                     <span
                       className={`relative h-5 w-9 rounded-full transition ${
-                        isDark ? "bg-purple-600" : "bg-slate-300"
+                        isDark
+                          ? "bg-purple-600"
+                          : "bg-slate-300"
                       }`}
                     >
                       <span
                         className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${
-                          isDark ? "left-[18px]" : "left-0.5"
+                          isDark
+                            ? "left-[18px]"
+                            : "left-0.5"
                         }`}
                       />
                     </span>
                   </button>
+
+                  {/* DIVIDER */}
 
                   <div
                     className={`my-2 border-t ${
@@ -337,7 +391,8 @@ export const Topbar = ({
                     }`}
                   />
 
-                  {/* Logout */}
+                  {/* LOGOUT */}
+
                   <button
                     type="button"
                     onClick={handleLogout}
@@ -353,14 +408,16 @@ export const Topbar = ({
         </div>
       </HeaderTag>
 
-      {/* Invite Members Modal */}
+      {/* ================= INVITE MODAL ================= */}
+
       <InviteMembersModal
         isOpen={inviteOpen}
         onClose={() => setInviteOpen(false)}
         onSubmit={onInviteSubmit}
       />
 
-      {/* Notification Modal */}
+      {/* ================= NOTIFICATION MODAL ================= */}
+
       <NotificationModal
         isOpen={notificationOpen}
         onClose={() => setNotificationOpen(false)}

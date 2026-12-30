@@ -1,5 +1,4 @@
-
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 
 import {
@@ -21,6 +20,46 @@ import CreateTeamModal from "../../../Components/Modals/CreateTeamModal";
 
 import { getOrganizationTeams } from "../../../Services/TeamServices";
 
+const LOADING_DURATION = 1000;
+
+const TeamsSkeleton = ({ cardStyle, isDark }) => {
+  const bar = isDark ? "bg-slate-700/80" : "bg-slate-200/80";
+
+  return (
+    <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+      {[0, 1, 2, 3, 4, 5].map((card) => (
+        <div
+          key={card}
+          className={`rounded-2xl border p-6 ${cardStyle}`}
+        >
+          <div className="flex items-center justify-between">
+            <div className={`h-12 w-12 animate-pulse rounded-xl ${bar}`} />
+            <div className={`h-8 w-8 animate-pulse rounded-lg ${bar}`} />
+          </div>
+
+          <div className={`mt-5 h-5 w-40 animate-pulse rounded ${bar}`} />
+          <div className={`mt-2 h-4 w-full animate-pulse rounded ${bar}`} />
+          <div className={`mt-1.5 h-4 w-2/3 animate-pulse rounded ${bar}`} />
+
+          <div className="mt-5 space-y-2.5">
+            <div className={`h-4 w-36 animate-pulse rounded ${bar}`} />
+            <div className={`h-4 w-44 animate-pulse rounded ${bar}`} />
+          </div>
+
+          <div
+            className={`mt-5 flex justify-between border-t pt-4 ${
+              isDark ? "border-slate-700" : "border-slate-100"
+            }`}
+          >
+            <div className={`h-4 w-20 animate-pulse rounded ${bar}`} />
+            <div className={`h-4 w-12 animate-pulse rounded ${bar}`} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+};
+
 export const Teams = () => {
   const { organizationId } = useOutletContext();
   const navigate = useNavigate();
@@ -30,12 +69,15 @@ export const Teams = () => {
 
   const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
   const [createTeamOpen, setCreateTeamOpen] = useState(false);
   const [activeMenu, setActiveMenu] = useState(null);
   const [selectedTeam, setSelectedTeam] = useState(null);
   const [copied, setCopied] = useState(false);
+
+  const loadingTimeoutRef = useRef(null);
 
   // Theme styles
   const pageStyle = isDark
@@ -58,52 +100,87 @@ export const Teams = () => {
     ? "text-slate-400"
     : "text-slate-500";
 
+  useEffect(() => {
+    return () => {
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current);
+      }
+    };
+  }, []);
+
   // Fetch organization teams
-  const fetchTeams = useCallback(async () => {
-    if (!organizationId) {
-      setTeams([]);
-      setError("Organization ID is missing.");
-      setLoading(false);
-      return;
-    }
+  const fetchTeams = useCallback(
+    async ({ isRefresh = false } = {}) => {
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current);
+        loadingTimeoutRef.current = null;
+      }
 
-    try {
-      setLoading(true);
-      setError("");
+      if (!organizationId) {
+        setTeams([]);
+        setError("Organization ID is missing.");
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
 
-      const response = await getOrganizationTeams(organizationId);
+      const startTime = Date.now();
 
-      console.log("Teams API Response:", response);
+      try {
+        if (isRefresh) {
+          setRefreshing(true);
+        } else {
+          setLoading(true);
+        }
+        setError("");
 
-      const teamList = Array.isArray(response)
-        ? response
-        : Array.isArray(response?.teams)
-          ? response.teams
-          : Array.isArray(response?.data?.teams)
-            ? response.data.teams
-            : Array.isArray(response?.data)
-              ? response.data
-              : [];
+        const response = await getOrganizationTeams(organizationId);
 
-      setTeams(teamList);
-    } catch (err) {
-      console.error("Fetch Teams Error:", err);
+        console.log("Teams API Response:", response);
 
-      setError(
-        err?.response?.data?.message ||
-        err?.response?.data?.msg ||
-        err?.message ||
-        "Failed to load teams."
-      );
+        const teamList = Array.isArray(response)
+          ? response
+          : Array.isArray(response?.teams)
+            ? response.teams
+            : Array.isArray(response?.data?.teams)
+              ? response.data.teams
+              : Array.isArray(response?.data)
+                ? response.data
+                : [];
 
-      setTeams([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [organizationId]);
+        setTeams(teamList);
+      } catch (err) {
+        console.error("Fetch Teams Error:", err);
+
+        setError(
+          err?.response?.data?.message ||
+            err?.response?.data?.msg ||
+            err?.message ||
+            "Failed to load teams."
+        );
+
+        setTeams([]);
+      } finally {
+        setRefreshing(false);
+
+        if (!isRefresh) {
+          const elapsedTime = Date.now() - startTime;
+          const remainingTime = Math.max(0, LOADING_DURATION - elapsedTime);
+
+          loadingTimeoutRef.current = setTimeout(() => {
+            setLoading(false);
+            loadingTimeoutRef.current = null;
+          }, remainingTime);
+        } else {
+          setLoading(false);
+        }
+      }
+    },
+    [organizationId]
+  );
 
   useEffect(() => {
-    fetchTeams();
+    fetchTeams({ isRefresh: false });
   }, [fetchTeams]);
 
   // Create team
@@ -144,14 +221,15 @@ export const Teams = () => {
         description="Manage teams and their assigned leaders."
         action="Create Team"
         onAction={handleCreateTeam}
+        loading={loading}
       />
 
       {/* Refresh and status */}
       <div className="mb-5 flex justify-end">
         <button
           type="button"
-          onClick={fetchTeams}
-          disabled={loading}
+          onClick={() => fetchTeams({ isRefresh: true })}
+          disabled={loading || refreshing}
           className={`flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
             isDark
               ? "border-slate-700 bg-[#202433] text-slate-300 hover:bg-slate-700"
@@ -160,7 +238,7 @@ export const Teams = () => {
         >
           <RefreshCw
             size={16}
-            className={loading ? "animate-spin" : ""}
+            className={loading || refreshing ? "animate-spin" : ""}
           />
           Refresh
         </button>
@@ -168,11 +246,7 @@ export const Teams = () => {
 
       {/* Loading */}
       {loading ? (
-        <div
-          className={`rounded-2xl border py-12 text-center text-sm ${cardStyle} ${mutedStyle}`}
-        >
-          Loading teams...
-        </div>
+        <TeamsSkeleton cardStyle={cardStyle} isDark={isDark} />
       ) : error ? (
         /* Error */
         <div
@@ -186,7 +260,7 @@ export const Teams = () => {
 
           <button
             type="button"
-            onClick={fetchTeams}
+            onClick={() => fetchTeams({ isRefresh: true })}
             className="mt-3 text-sm font-semibold underline"
           >
             Retry
@@ -344,7 +418,7 @@ export const Teams = () => {
         onSuccess={async (team) => {
           console.log("Team created:", team);
           setCreateTeamOpen(false);
-          await fetchTeams();
+          await fetchTeams({ isRefresh: true });
         }}
       />
 

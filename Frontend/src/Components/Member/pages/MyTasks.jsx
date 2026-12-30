@@ -39,6 +39,8 @@ import {
 } from "../../../Services/MemberServices";
 import { TasksSkeleton } from "../../../ResuableComponents/DashboardSkeleton/DashboardSkeleton";
 
+const LOADING_DURATION = 1000;
+
 
 // ======================================
 // HELPERS
@@ -499,30 +501,46 @@ export const MyTasks = () => {
   // FETCH TASKS
   // ======================================
 
-  const fetchTasks = useCallback(async () => {
-    if (!organizationId) {
-      setTasks([]);
+  
+const fetchTasks = useCallback(async () => {
+  if (!organizationId) {
+    setTasks([]);
+    setLoading(false);
+    return;
+  }
+
+  const startTime = Date.now();
+
+  try {
+    setLoading(true);
+    setError("");
+
+    const response = await getMyOrganizationTasks(organizationId);
+
+    setTasks(extractTasks(response));
+
+  } catch (err) {
+    console.error("Fetch member tasks error:", err);
+
+    setError(
+      err.response?.data?.message ||
+        "Failed to load your tasks."
+    );
+
+  } finally {
+    const elapsedTime = Date.now() - startTime;
+
+    const remainingTime = Math.max(
+      0,
+      LOADING_DURATION - elapsedTime
+    );
+
+    setTimeout(() => {
       setLoading(false);
-      return;
-    }
+    }, remainingTime);
+  }
+}, [organizationId]);
 
-    try {
-      setLoading(true);
-      setError("");
-
-      const response = await getMyOrganizationTasks(organizationId);
-
-      setTasks(extractTasks(response));
-    } catch (err) {
-      console.error("Fetch member tasks error:", err);
-
-      setError(
-        err.response?.data?.message || "Failed to load your tasks."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [organizationId]);
 
   useEffect(() => {
     fetchTasks();

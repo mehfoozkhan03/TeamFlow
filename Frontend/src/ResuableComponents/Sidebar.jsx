@@ -54,9 +54,6 @@ export const Sidebar = ({
     ? "text-slate-300"
     : "text-gray-600";
 
-  const hoverBg = darkMode
-    ? "hover:bg-slate-800"
-    : "hover:bg-gray-100";
 
   const selectorBg = darkMode
     ? "bg-slate-900 border-slate-700 hover:bg-slate-800"
@@ -287,7 +284,7 @@ export const Sidebar = ({
                         ${
                           isSelected
                             ? "bg-purple-500/15 text-purple-500"
-                            : `${normalText} ${hoverBg}`
+                            : `${normalText}`
                         }
                       `}
                     >
@@ -328,11 +325,11 @@ export const Sidebar = ({
               <button
                 type="button"
                 onClick={handleOpenCreateOrganization}
-                className={`
+                className="
                   flex w-full items-center gap-3 rounded-xl
                   px-3 py-3 text-left text-sm font-semibold
-                  text-purple-500 transition ${hoverBg}
-                `}
+                  text-purple-500 transition
+                "
               >
                 <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-purple-500/15">
                   <Plus size={19} />
@@ -380,7 +377,7 @@ export const Sidebar = ({
                           ${
                             isActive
                               ? "bg-purple-500/15 font-semibold text-purple-500"
-                              : `${normalText} ${hoverBg} hover:text-purple-500`
+                              : `${normalText} hover:text-purple-500`
                           }
                         `
                       }

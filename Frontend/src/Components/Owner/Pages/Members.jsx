@@ -1,8 +1,8 @@
-
 import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -26,8 +26,43 @@ import {
   removeOwnerMember,
 } from "../../../Services/OwnerServices";
 
+const LOADING_DURATION = 1000;
+
+const MembersTableSkeleton = ({ isDark }) => {
+  const bar = isDark ? "bg-slate-600/75" : "bg-slate-200/90";
+
+  return (
+    <>
+      {[0, 1, 2, 3, 4].map((row) => (
+        <tr
+          key={row}
+          className={`border-t ${
+            isDark ? "border-slate-700/70" : "border-slate-100"
+          }`}
+        >
+          <td className="px-5 py-4">
+            <div className={`h-4 w-36 animate-pulse rounded ${bar}`} />
+          </td>
+          <td className="px-5 py-4">
+            <div className={`h-4 w-48 animate-pulse rounded ${bar}`} />
+          </td>
+          <td className="px-5 py-4">
+            <div className={`h-4 w-20 animate-pulse rounded ${bar}`} />
+          </td>
+          <td className="px-5 py-4">
+            <div className={`h-6 w-20 animate-pulse rounded-full ${bar}`} />
+          </td>
+          <td className="px-5 py-4">
+            <div className={`h-8 w-24 animate-pulse rounded-lg ${bar}`} />
+          </td>
+        </tr>
+      ))}
+    </>
+  );
+};
+
 export const Members = () => {
-  const { organizationId } = useOutletContext();
+  const { organizationId } = useOutletContext() || {};
   const { theme } = useTheme();
 
   const isDark = theme === "dark";
@@ -36,10 +71,14 @@ export const Members = () => {
   const [search, setSearch] = useState("");
 
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
   const [deletingId, setDeletingId] = useState(null);
+
+  const loadingTimeoutRef = useRef(null);
+  const requestIdRef = useRef(0);
 
   // Theme styles
   const pageStyle = isDark
@@ -66,49 +105,92 @@ export const Members = () => {
     ? "text-slate-400"
     : "text-slate-500";
 
+  const skeletonBar = isDark ? "bg-slate-600/80" : "bg-slate-200/90";
+
+  useEffect(() => {
+    return () => {
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current);
+      }
+    };
+  }, []);
+
   // Fetch Members
-  const fetchMembers = useCallback(async () => {
-    if (!organizationId) {
-      setMembers([]);
-      setError("Organization ID is missing.");
-      setLoading(false);
-      return;
-    }
+  const fetchMembers = useCallback(
+    async ({ isRefresh = false } = {}) => {
+      const currentRequestId = ++requestIdRef.current;
 
-    try {
-      setLoading(true);
-      setError("");
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current);
+        loadingTimeoutRef.current = null;
+      }
 
-      const response = await getOwnerMembers(organizationId);
+      if (!organizationId) {
+        setMembers([]);
+        setError("Organization ID is missing.");
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
 
-      console.log("Members API Response:", response);
+      const startTime = Date.now();
 
-      const memberList = Array.isArray(response?.members)
-        ? response.members
-        : Array.isArray(response?.data?.members)
-          ? response.data.members
-          : [];
+      try {
+        if (isRefresh) {
+          setRefreshing(true);
+        } else {
+          setLoading(true);
+        }
+        setError("");
 
-      setMembers(memberList);
-    } catch (err) {
-      console.error("Members API Error:", err);
+        const response = await getOwnerMembers(organizationId);
 
-      setError(
-        err?.response?.data?.message ||
-        err?.response?.data?.msg ||
-        err?.message ||
-        "Unable to fetch organization members."
-      );
+        if (currentRequestId !== requestIdRef.current) return;
 
-      setMembers([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [organizationId]);
+        const memberList = Array.isArray(response?.members)
+          ? response.members
+          : Array.isArray(response?.data?.members)
+            ? response.data.members
+            : [];
+
+        setMembers(memberList);
+      } catch (err) {
+        if (currentRequestId !== requestIdRef.current) return;
+
+        console.error("Members API Error:", err);
+
+        setError(
+          err?.response?.data?.message ||
+            err?.response?.data?.msg ||
+            err?.message ||
+            "Unable to fetch organization members."
+        );
+
+        setMembers([]);
+      } finally {
+        if (currentRequestId !== requestIdRef.current) return;
+
+        setRefreshing(false);
+
+        if (!isRefresh) {
+          const elapsedTime = Date.now() - startTime;
+          const remainingTime = Math.max(0, LOADING_DURATION - elapsedTime);
+
+          loadingTimeoutRef.current = setTimeout(() => {
+            setLoading(false);
+            loadingTimeoutRef.current = null;
+          }, remainingTime);
+        } else {
+          setLoading(false);
+        }
+      }
+    },
+    [organizationId]
+  );
 
   // Initial Fetch
   useEffect(() => {
-    fetchMembers();
+    fetchMembers({ isRefresh: false });
   }, [fetchMembers]);
 
   // Search Members
@@ -174,17 +256,16 @@ export const Members = () => {
       );
 
       setSuccess(
-        response?.message ||
-        "Member removed successfully."
+        response?.message || "Member removed successfully."
       );
     } catch (err) {
       console.error("Remove Member Error:", err);
 
       setError(
         err?.response?.data?.message ||
-        err?.response?.data?.msg ||
-        err?.message ||
-        "Unable to remove organization member."
+          err?.response?.data?.msg ||
+          err?.message ||
+          "Unable to remove organization member."
       );
     } finally {
       setDeletingId(null);
@@ -199,6 +280,8 @@ export const Members = () => {
       <PageHeader
         title="Organization Members"
         description="Manage organization members and their roles."
+        loading={loading}
+        isDark={isDark}
       />
 
       {/* Success Message */}
@@ -237,48 +320,76 @@ export const Members = () => {
 
       {/* Search and Refresh */}
       <div className="flex items-center justify-between gap-3">
+        {loading ? (
+          <>
+            <div
+              aria-busy="true"
+              aria-label="Loading member search"
+              className={`flex h-12 w-full items-center gap-3 rounded-xl border px-4 sm:max-w-sm ${cardStyle}`}
+            >
+              <div
+                className={`h-4 w-4 shrink-0 animate-pulse rounded ${skeletonBar}`}
+              />
+              <div
+                className={`h-4 w-36 animate-pulse rounded ${skeletonBar}`}
+              />
+            </div>
 
-        {/* Search */}
-        <div
-          className={`flex w-full items-center gap-3 rounded-xl border px-4 py-3 sm:max-w-sm ${cardStyle}`}
-        >
-          <Search size={18} className={mutedStyle} />
+            <div
+              className={`h-11 w-11 shrink-0 animate-pulse rounded-xl border ${cardStyle}`}
+            />
+          </>
+        ) : (
+          <>
+            {/* Search */}
+            <div
+              className={`flex w-full items-center gap-3 rounded-xl border px-4 py-3 sm:max-w-sm ${cardStyle}`}
+            >
+              <Search size={18} className={mutedStyle} />
 
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search members..."
-            className={`w-full min-w-0 appearance-none border-0 !bg-transparent p-0 text-sm shadow-none outline-none focus:!bg-transparent focus:ring-0 ${inputStyle}`}
-          />
-        </div>
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search members..."
+                className={`w-full min-w-0 appearance-none border-0 !bg-transparent p-0 text-sm shadow-none outline-none focus:!bg-transparent focus:ring-0 ${inputStyle}`}
+              />
+            </div>
 
-        {/* Refresh */}
-        <button
-          type="button"
-          onClick={fetchMembers}
-          disabled={loading || !!deletingId}
-          className={`rounded-lg border p-3 transition disabled:cursor-not-allowed disabled:opacity-50 ${
-            isDark
-              ? "border-slate-700 bg-[#202433] text-slate-300 hover:bg-slate-700"
-              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
-          }`}
-          title="Refresh members"
-        >
-          <RefreshCw
-            size={18}
-            className={loading ? "animate-spin" : ""}
-          />
-        </button>
+            {/* Refresh */}
+            <button
+              type="button"
+              onClick={() => fetchMembers({ isRefresh: true })}
+              disabled={refreshing || !!deletingId}
+              className={`rounded-lg border p-3 transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                isDark
+                  ? "border-slate-700 bg-[#202433] text-slate-300 hover:bg-slate-700"
+                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
+              }`}
+              title="Refresh members"
+            >
+              <RefreshCw
+                size={18}
+                className={refreshing ? "animate-spin" : ""}
+              />
+            </button>
+          </>
+        )}
       </div>
 
       {/* Member Count */}
       <div className={`flex items-center gap-2 text-sm ${mutedStyle}`}>
         <Users size={17} />
 
-        <span>
-          {loading ? "Loading members..." : `${members.length} members`}
-        </span>
+        {loading ? (
+          <div
+            aria-busy="true"
+            aria-label="Loading member count"
+            className={`h-4 w-28 animate-pulse rounded ${skeletonBar}`}
+          />
+        ) : (
+          <span>{members.length} members</span>
+        )}
       </div>
 
       {/* Members Table */}
@@ -293,14 +404,7 @@ export const Members = () => {
           ]}
         >
           {loading ? (
-            <tr>
-              <td
-                colSpan={5}
-                className={`px-5 py-8 text-center text-sm ${mutedStyle}`}
-              >
-                Loading members...
-              </td>
-            </tr>
+            <MembersTableSkeleton isDark={isDark} />
           ) : filteredMembers.length === 0 ? (
             <tr>
               <td

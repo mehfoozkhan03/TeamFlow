@@ -1,5 +1,4 @@
-
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 
 import {
@@ -9,15 +8,18 @@ import {
   ArrowUpRight,
   RefreshCw,
   LoaderCircle,
-  AlertCircle,
   ListTodo,
   CheckCircle2,
   Clock3,
+  Plus,
+  X,
 } from "lucide-react";
 
-import StatCard from "../Components/StatCard.jsx";
-
 import { getLeaderProjects } from "../../../Services/LeaderServices";
+import { ApiCall } from "../../../Api/ApiCall";
+import { ProjectsSkeleton } from "../../../ResuableComponents/DashboardSkeleton/DashboardSkeleton";
+
+const LOADING_DURATION = 1000;
 
 // ================= HELPERS =================
 
@@ -36,9 +38,7 @@ const formatDate = (date) => {
 
   const parsedDate = new Date(date);
 
-  if (Number.isNaN(parsedDate.getTime())) {
-    return "Invalid date";
-  }
+  if (Number.isNaN(parsedDate.getTime())) return "Invalid date";
 
   return parsedDate.toLocaleDateString("en-IN", {
     day: "numeric",
@@ -47,93 +47,405 @@ const formatDate = (date) => {
   });
 };
 
-const getProjectStatus = (project) => {
-  return project.status || "Not Started";
-};
+const getProjectStatus = (project) => project.status || "Not Started";
 
 const getStatusColor = (status) => {
   const normalized = status?.toLowerCase();
 
-  if (normalized === "completed") {
-    return "bg-green-50 text-green-600";
-  }
+  if (normalized === "completed")
+    return "bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-400";
 
-  if (normalized === "in progress") {
-    return "bg-blue-50 text-blue-600";
-  }
+  if (normalized === "in progress")
+    return "bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400";
 
-  if (normalized === "on hold") {
-    return "bg-amber-50 text-amber-600";
-  }
+  if (normalized === "on hold")
+    return "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400";
 
-  return "bg-gray-100 text-gray-600";
+  return "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300";
 };
 
 const getProjectProgress = (project) => {
   const value = Number(project.progress);
 
-  if (Number.isFinite(value)) {
-    return Math.min(100, Math.max(0, value));
-  }
+  return Number.isFinite(value)
+    ? Math.min(100, Math.max(0, value))
+    : 0;
+};
 
-  return 0;
+// ================= PROJECT STAT CARD =================
+
+const ProjectStatCard = ({ icon, value, title, subtitle, color }) => (
+  <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-colors dark:border-slate-800 dark:bg-slate-900">
+    <div className="mb-5 flex items-start justify-between">
+      <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${color} dark:bg-opacity-15`}>
+        {icon}
+      </div>
+    </div>
+    <p className="text-3xl font-bold text-slate-900 dark:text-white">{value}</p>
+    <h3 className="mt-1 text-sm font-semibold text-slate-700 dark:text-slate-200">{title}</h3>
+    <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
+  </div>
+);
+
+// ================= CREATE PROJECT MODAL =================
+
+const CreateProjectModal = ({ isOpen, onClose, onSubmit, loading }) => {
+  const [formData, setFormData] = useState({
+    name: "",
+    key: "",
+    description: "",
+    status: "planning",
+    visibility: "organization",
+    startDate: "",
+    dueDate: "",
+  });
+
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (isOpen) {
+      setError("");
+    }
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+
+    setFormData((previous) => ({
+      ...previous,
+      [name]: name === "key" ? value.toUpperCase() : value,
+    }));
+
+    setError("");
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    if (!formData.name.trim()) {
+      setError("Project name is required.");
+      return;
+    }
+
+    if (!formData.key.trim()) {
+      setError("Project key is required.");
+      return;
+    }
+
+    if (!/^[A-Z0-9_-]{1,12}$/.test(formData.key.trim())) {
+      setError("Project key must contain up to 12 letters, numbers, _ or -.");
+      return;
+    }
+
+    if (
+      formData.startDate &&
+      formData.dueDate &&
+      formData.dueDate < formData.startDate
+    ) {
+      setError("Due date cannot be before start date.");
+      return;
+    }
+
+    try {
+      await onSubmit({
+        ...formData,
+        name: formData.name.trim(),
+        key: formData.key.trim().toUpperCase(),
+        startDate: formData.startDate || null,
+        dueDate: formData.dueDate || null,
+      });
+
+      setFormData({
+        name: "",
+        key: "",
+        description: "",
+        status: "planning",
+        visibility: "organization",
+        startDate: "",
+        dueDate: "",
+      });
+    } catch (err) {
+      setError(
+        err?.response?.data?.message ||
+        err?.message ||
+        "Unable to create project."
+      );
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !loading) onClose();
+      }}
+    >
+      <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white text-slate-900 shadow-2xl dark:bg-slate-900 dark:text-slate-100">
+        <div className="sticky top-0 flex items-center justify-between border-b border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              Create New Project
+            </h2>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Add a project to your organization workspace.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={loading}
+            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+          >
+            <X size={21} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4 p-5">
+          <div>
+            <label className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              Project Name *
+            </label>
+            <input
+              name="name"
+              value={formData.name}
+              onChange={handleChange}
+              placeholder="Enter project name"
+              maxLength={180}
+              required
+              className="w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-violet-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+            />
+          </div>
+
+          <div>
+            <label className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              Project Key *
+            </label>
+            <input
+              name="key"
+              value={formData.key}
+              onChange={handleChange}
+              placeholder="Example: TEAM01"
+              maxLength={12}
+              required
+              className="w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm uppercase text-slate-900 outline-none placeholder:text-slate-400 focus:border-violet-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+            />
+          </div>
+
+          <div>
+            <label className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              Description
+            </label>
+            <textarea
+              name="description"
+              value={formData.description}
+              onChange={handleChange}
+              placeholder="Describe your project..."
+              rows={3}
+              maxLength={10000}
+              className="w-full resize-none rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-violet-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                Status
+              </label>
+              <select
+                name="status"
+                value={formData.status}
+                onChange={handleChange}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none focus:border-violet-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              >
+                <option value="planning">Planning</option>
+                <option value="active">Active</option>
+                <option value="on_hold">On Hold</option>
+                <option value="completed">Completed</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                Visibility
+              </label>
+              <select
+                name="visibility"
+                value={formData.visibility}
+                onChange={handleChange}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none focus:border-violet-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              >
+                <option value="organization">Organization</option>
+                <option value="private">Private</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                Start Date
+              </label>
+              <input
+                type="date"
+                name="startDate"
+                value={formData.startDate}
+                onChange={handleChange}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none focus:border-violet-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                Due Date
+              </label>
+              <input
+                type="date"
+                name="dueDate"
+                value={formData.dueDate}
+                min={formData.startDate || undefined}
+                onChange={handleChange}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none focus:border-violet-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+          </div>
+
+          {error && (
+            <p className="rounded-lg bg-red-50 p-3 text-sm text-red-600">
+              {error}
+            </p>
+          )}
+
+          <div className="flex flex-col-reverse gap-3 border-t border-slate-200 pt-4 dark:border-slate-700 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={loading}
+              className="rounded-lg border border-slate-200 px-5 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              Cancel
+            </button>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex items-center justify-center gap-2 rounded-lg bg-violet-600 px-5 py-3 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-60"
+            >
+              {loading ? (
+                <>
+                  <LoaderCircle size={17} className="animate-spin" />
+                  Creating...
+                </>
+              ) : (
+                <>
+                  <Plus size={17} />
+                  Create Project
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
 };
 
 // ================= PROJECT LIST =================
 
 const Projects = () => {
   const navigate = useNavigate();
-  const { orgId, teamId } = useOutletContext();
+  const { orgId } = useOutletContext();
 
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [isProjectModalOpen, setIsProjectModalOpen] = useState(false);
+
+  const loadingTimeoutRef = useRef(null);
 
   // ================= FETCH PROJECTS =================
 
   const fetchProjects = useCallback(async () => {
+    if (loadingTimeoutRef.current) {
+      clearTimeout(loadingTimeoutRef.current);
+      loadingTimeoutRef.current = null;
+    }
+
     if (!orgId) {
       setError("Organization ID is missing from workspace context.");
       setLoading(false);
       return;
     }
 
+    const startTime = Date.now();
+
     try {
       setLoading(true);
       setError("");
 
       const response = await getLeaderProjects(orgId);
-
-      const projectList = getProjectsFromResponse(response);
-
-      setProjects(projectList);
+      setProjects(getProjectsFromResponse(response));
     } catch (err) {
       console.error("Get Leader Projects Error:", err);
 
       setError(
         err.response?.data?.message ||
-          "Unable to load projects. Please try again."
+        "Unable to load projects. Please try again."
       );
     } finally {
-      setLoading(false);
+      const elapsedTime = Date.now() - startTime;
+      const remainingTime = Math.max(0, LOADING_DURATION - elapsedTime);
+
+      loadingTimeoutRef.current = setTimeout(() => {
+        setLoading(false);
+        loadingTimeoutRef.current = null;
+      }, remainingTime);
     }
   }, [orgId]);
 
   useEffect(() => {
     fetchProjects();
+
+    return () => {
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current);
+        loadingTimeoutRef.current = null;
+      }
+    };
   }, [fetchProjects]);
 
-  // ================= PROJECT NAVIGATION =================
+  // ================= CREATE PROJECT =================
 
-  const handleProjectClick = (projectId) => {
-    if (!projectId) return;
+  const handleCreateProject = async (projectData) => {
+    if (!orgId) {
+      throw new Error("Organization ID is missing.");
+    }
 
-    navigate(`/leader/projects/${projectId}`);
+    try {
+      setCreating(true);
+      setError("");
+
+      await ApiCall.post(
+        `/organizations/${orgId}/projects`,
+        projectData
+      );
+
+      setIsProjectModalOpen(false);
+      await fetchProjects();
+    } catch (err) {
+      console.error("Create Project Error:", err);
+      throw err;
+    } finally {
+      setCreating(false);
+    }
   };
 
-  // ================= SEARCH AND FILTER =================
+  // ================= FILTER PROJECTS =================
 
   const filteredProjects = useMemo(() => {
     return projects.filter((project) => {
@@ -155,119 +467,87 @@ const Projects = () => {
 
   // ================= STATISTICS =================
 
-  const statistics = useMemo(() => {
-    return {
-      total: projects.length,
+  const statistics = useMemo(() => ({
+    total: projects.length,
+    completed: projects.filter(
+      (p) => getProjectStatus(p).toLowerCase() === "completed"
+    ).length,
+    inProgress: projects.filter(
+      (p) => ["in progress", "active"].includes(
+        getProjectStatus(p).toLowerCase()
+      )
+    ).length,
+    notStarted: projects.filter(
+      (p) => ["not started", "todo", "to do", "planning"].includes(
+        getProjectStatus(p).toLowerCase()
+      )
+    ).length,
+  }), [projects]);
 
-      completed: projects.filter(
-        (project) =>
-          getProjectStatus(project).toLowerCase() === "completed"
-      ).length,
+  // ================= PROJECT NAVIGATION =================
 
-      inProgress: projects.filter(
-        (project) =>
-          getProjectStatus(project).toLowerCase() === "in progress"
-      ).length,
-
-      notStarted: projects.filter(
-        (project) =>
-          ["not started", "todo", "to do"].includes(
-            getProjectStatus(project).toLowerCase()
-          )
-      ).length,
-    };
-  }, [projects]);
+  const handleProjectClick = (projectId) => {
+    if (!projectId) return;
+    navigate(`/leader/projects/${projectId}`);
+  };
 
   // ================= LOADING =================
 
   if (loading) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center px-4">
-        <div className="text-center">
-          <LoaderCircle
-            size={35}
-            className="mx-auto animate-spin text-violet-600"
-          />
-
-          <p className="mt-3 text-sm text-gray-500">
-            Loading projects...
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  // ================= ERROR =================
-
-  if (error) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center px-4">
-        <div className="w-full max-w-sm text-center">
-
-          <AlertCircle
-            size={35}
-            className="mx-auto text-red-500"
-          />
-
-          <p className="mt-3 wrap-break-word text-sm text-gray-600">
-            {error}
-          </p>
-
-          <button
-            onClick={fetchProjects}
-            className="mt-5 inline-flex items-center justify-center gap-2 rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-violet-700"
-          >
-            <RefreshCw size={15} />
-            Retry
-          </button>
-
-        </div>
-      </div>
-    );
+    return <ProjectsSkeleton />;
   }
 
   // ================= UI =================
 
   return (
-    <div className="min-h-full w-full overflow-x-hidden bg-[#f8f9fc] text-gray-800 px-4 py-4">
-
+    <div className="min-h-full w-full overflow-x-hidden bg-slate-50 px-4 py-4 text-slate-800 dark:bg-slate-950 dark:text-slate-100">
       <main className="w-full p-4 sm:p-5 md:p-7">
-
         {/* HEADER */}
-
-        <div className="mb-6 flex flex-col justify-between gap-4 sm:mb-7 sm:flex-row sm:items-center">
-
-          <div className="min-w-0">
-
-            <p className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-violet-600 sm:text-xs">
+        <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-violet-600 dark:text-violet-400">
               Workspace
             </p>
-
-            <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
               Projects
             </h1>
-
-            <p className="mt-1 text-xs leading-relaxed text-gray-500 sm:text-sm">
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
               Manage and track your organization projects.
             </p>
-
           </div>
 
-          <button
-            onClick={fetchProjects}
-            className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-3 text-xs font-medium transition hover:bg-gray-50 sm:w-auto sm:py-2.5 sm:text-sm"
-          >
-            <RefreshCw size={15} />
-            Refresh
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setIsProjectModalOpen(true)}
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-violet-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-700"
+            >
+              <Plus size={18} />
+              Create Project
+            </button>
 
+            <button
+              type="button"
+              onClick={fetchProjects}
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 px-5 py-3 text-sm font-medium text-white hover:bg-slate-800 dark:border dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700"
+            >
+              <RefreshCw size={15} />
+              Refresh
+            </button>
+          </div>
         </div>
 
+        {/* CREATE PROJECT MODAL */}
+        <CreateProjectModal
+          isOpen={isProjectModalOpen}
+          onClose={() => setIsProjectModalOpen(false)}
+          onSubmit={handleCreateProject}
+          loading={creating}
+        />
+
         {/* STATISTICS */}
-
-        <div className="mb-6 grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 xl:grid-cols-4 sm:mb-7 sm:gap-4">
-
-          <StatCard
+        <div className="mb-7 grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 xl:grid-cols-4">
+          <ProjectStatCard
             icon={<FolderKanban size={22} />}
             value={statistics.total}
             title="Total Projects"
@@ -275,7 +555,7 @@ const Projects = () => {
             color="bg-purple-100 text-purple-600"
           />
 
-          <StatCard
+          <ProjectStatCard
             icon={<CheckCircle2 size={22} />}
             value={statistics.completed}
             title="Completed"
@@ -283,7 +563,7 @@ const Projects = () => {
             color="bg-green-100 text-green-600"
           />
 
-          <StatCard
+          <ProjectStatCard
             icon={<Clock3 size={22} />}
             value={statistics.inProgress}
             title="In Progress"
@@ -291,236 +571,165 @@ const Projects = () => {
             color="bg-blue-100 text-blue-600"
           />
 
-          <StatCard
+          <ProjectStatCard
             icon={<ListTodo size={22} />}
             value={statistics.notStarted}
             title="Not Started"
             subtitle="Waiting to begin"
             color="bg-amber-100 text-amber-600"
           />
-
         </div>
 
         {/* SEARCH AND FILTER */}
-
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-
-          {/* Search */}
-
           <div className="relative w-full sm:max-w-sm">
-
             <Search
               size={18}
               className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
             />
-
             <input
               type="text"
               placeholder="Search projects..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full rounded-lg border border-gray-200 bg-white py-3 pl-10 pr-4 text-xs outline-none transition focus:border-violet-400 sm:text-sm"
+              className="w-full rounded-lg border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-violet-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500"
             />
-
           </div>
-
-          {/* Status Filter */}
 
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-xs outline-none transition focus:border-violet-400 sm:w-auto sm:min-w-42.5 sm:text-sm"
+            className="w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none sm:w-auto dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
           >
             <option value="All">All Status</option>
             <option value="Not Started">Not Started</option>
             <option value="In Progress">In Progress</option>
             <option value="Completed">Completed</option>
             <option value="On Hold">On Hold</option>
+            <option value="planning">Planning</option>
+            <option value="active">Active</option>
           </select>
-
         </div>
 
+        {/* ERROR */}
+        {error && (
+          <div className="mb-5 flex items-center justify-between gap-3 rounded-lg bg-red-50 p-3 text-sm text-red-600 dark:bg-red-500/10 dark:text-red-400">
+            <span>{error}</span>
+            <button onClick={fetchProjects} className="font-semibold">
+              Retry
+            </button>
+          </div>
+        )}
+
         {/* PROJECT COUNT */}
-
-        <div className="mb-4 flex items-center justify-between gap-3">
-
-          <h2 className="text-sm font-semibold text-gray-800">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
             All Projects ({filteredProjects.length})
           </h2>
-
-          {searchTerm && (
-            <span className="max-w-[50%] truncate text-[10px] text-gray-400 sm:text-xs">
-              Searching: {searchTerm}
-            </span>
-          )}
-
         </div>
 
         {/* PROJECT CARDS */}
-
         {filteredProjects.length > 0 ? (
-
-          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 sm:gap-5">
-
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {filteredProjects.map((project) => {
               const status = getProjectStatus(project);
               const progress = getProjectProgress(project);
 
               return (
-
                 <div
                   key={project._id}
                   onClick={() => handleProjectClick(project._id)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
+                    if (e.key === "Enter") {
                       handleProjectClick(project._id);
                     }
                   }}
                   role="button"
                   tabIndex={0}
-                  className="group flex min-w-0 cursor-pointer flex-col rounded-xl border border-gray-200 bg-white p-4 transition duration-200 hover:border-violet-200 hover:shadow-lg sm:rounded-2xl sm:p-5 sm:hover:-translate-y-1 focus:outline-none focus:ring-2 focus:ring-violet-400"
+                  className="group flex cursor-pointer flex-col rounded-2xl border border-slate-200 bg-white p-5 transition hover:-translate-y-1 hover:border-violet-300 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900 dark:hover:border-violet-700"
                 >
-
-                  {/* CARD HEADER */}
-
-                  <div className="mb-4 flex items-start justify-between sm:mb-5">
-
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-100 text-purple-600 sm:h-11 sm:w-11">
-                      <FolderKanban size={21} />
+                  <div className="mb-5 flex items-start justify-between">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-purple-100 text-purple-600">
+                      <FolderKanban size={22} />
                     </div>
-
                     <ArrowUpRight
                       size={19}
-                      className="shrink-0 text-gray-400 transition group-hover:-translate-y-1 group-hover:translate-x-1 group-hover:text-violet-600"
+                      className="text-gray-400 transition group-hover:translate-x-1 group-hover:-translate-y-1 group-hover:text-violet-600"
                     />
-
                   </div>
 
-                  {/* PROJECT INFORMATION */}
+                  <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                    {project.name || "Untitled Project"}
+                  </h3>
 
-                  <div className="mb-4 min-w-0">
+                  <p className="mt-2 line-clamp-2 min-h-10 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                    {project.description || "No project description available."}
+                  </p>
 
-                    <h3 className="wrap-break-word text-sm font-semibold text-gray-900 group-hover:text-violet-700 sm:text-base">
-                      {project.name || "Untitled Project"}
-                    </h3>
-
-                    <p className="mt-2 line-clamp-2 min-h-10 wrap-break-word text-xs leading-5 text-gray-500">
-                      {project.description ||
-                        "No project description available."}
-                    </p>
-
-                  </div>
-
-                  {/* STATUS */}
-
-                  <div className="mb-5">
-
-                    <span
-                      className={`inline-flex max-w-full rounded-md px-3 py-1.5 text-[10px] font-semibold ${getStatusColor(status)}`}
-                    >
+                  <div className="my-4">
+                    <span className={`inline-flex rounded-md px-3 py-1.5 text-xs font-semibold ${getStatusColor(status)}`}>
                       {status}
                     </span>
-
                   </div>
-
-                  {/* PROGRESS */}
 
                   <div className="mb-5">
-
-                    <div className="mb-2 flex items-center justify-between gap-2">
-
-                      <span className="text-xs text-gray-500">
-                        Progress
-                      </span>
-
-                      <span className="text-xs font-semibold text-gray-700">
+                    <div className="mb-2 flex justify-between text-xs">
+                      <span className="text-slate-500 dark:text-slate-400">Progress</span>
+                      <span className="font-semibold text-slate-700 dark:text-slate-200">
                         {progress}%
                       </span>
-
                     </div>
 
-                    <div className="h-2 overflow-hidden rounded-full bg-gray-100">
-
+                    <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                       <div
-                        className="h-full rounded-full bg-violet-600 transition-all duration-500"
+                        className="h-full rounded-full bg-violet-600 transition-all"
                         style={{ width: `${progress}%` }}
                       />
-
                     </div>
-
                   </div>
 
-                  {/* CARD FOOTER */}
-
-                  <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
-
-                    <div className="flex min-w-0 items-center gap-2 text-xs text-gray-500">
-
-                      <CalendarDays
-                        size={15}
-                        className="shrink-0"
-                      />
-
-                      <span className="wrap-break-word">
-                        {formatDate(project.dueDate)}
-                      </span>
-
-                    </div>
-
-                    <span className="shrink-0 text-[10px] font-medium text-violet-600 sm:text-xs">
-                      View Details
+                  <div className="mt-auto flex items-center justify-between border-t border-slate-200 pt-4 dark:border-slate-700">
+                    <span className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                      <CalendarDays size={15} />
+                      {formatDate(project.dueDate)}
                     </span>
 
+                    <span className="text-xs font-medium text-violet-600">
+                      View Details
+                    </span>
                   </div>
-
                 </div>
               );
             })}
-
           </div>
-
         ) : (
-
-          /* EMPTY STATE */
-
-          <div className="rounded-xl border border-dashed border-gray-300 bg-white px-4 py-12 text-center sm:px-5 sm:py-16">
-
+          <div className="rounded-xl border border-dashed border-slate-300 bg-white px-5 py-16 text-center dark:border-slate-700 dark:bg-slate-900">
             <FolderKanban
               size={40}
-              className="mx-auto text-gray-300"
+              className="mx-auto text-slate-300 dark:text-slate-600"
             />
-
-            <h3 className="mt-4 text-sm font-semibold text-gray-800">
+            <h3 className="mt-4 text-sm font-semibold text-slate-800 dark:text-slate-200">
               {projects.length === 0
                 ? "No projects found"
                 : "No matching projects"}
             </h3>
-
-            <p className="mx-auto mt-2 max-w-sm text-xs leading-relaxed text-gray-500 sm:text-sm">
+            <p className="mx-auto mt-2 max-w-sm text-sm text-slate-500 dark:text-slate-400">
               {projects.length === 0
-                ? "Projects created in your organization will appear here."
+                ? "Create your first project to get started."
                 : "Try changing your search or status filter."}
             </p>
-
-            {(searchTerm || statusFilter !== "All") && (
-
+            {projects.length === 0 && (
               <button
-                onClick={() => {
-                  setSearchTerm("");
-                  setStatusFilter("All");
-                }}
-                className="mt-4 text-xs font-medium text-violet-600 hover:text-violet-700 sm:text-sm"
+                type="button"
+                onClick={() => setIsProjectModalOpen(true)}
+                className="mt-5 inline-flex items-center gap-2 rounded-lg bg-violet-600 px-5 py-3 text-sm font-semibold text-white hover:bg-violet-700"
               >
-                Clear filters
+                <Plus size={17} />
+                Create First Project
               </button>
-
             )}
-
           </div>
-
         )}
-
       </main>
     </div>
   );

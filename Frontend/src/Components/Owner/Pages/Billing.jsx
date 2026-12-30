@@ -1,5 +1,4 @@
-
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 
 import {
@@ -22,6 +21,76 @@ import {
   cancelOrganizationSubscription,
 } from "../../../Services/OwnerServices";
 
+const LOADING_DURATION = 1000;
+
+const BillingSkeleton = ({
+  pageStyle,
+  cardStyle,
+  isDark,
+}) => {
+  const bar = isDark ? "bg-slate-700/80" : "bg-slate-200/80";
+
+  return (
+    <div
+      className={`min-h-screen space-y-6 px-4 py-4 transition-colors duration-300 ${pageStyle}`}
+    >
+      <div className="space-y-2">
+        <div className={`h-7 w-56 animate-pulse rounded ${bar}`} />
+        <div className={`h-4 w-80 animate-pulse rounded ${bar}`} />
+      </div>
+
+      <div className="flex justify-end">
+        <div className={`h-10 w-28 animate-pulse rounded-lg ${bar}`} />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className={`rounded-2xl border p-5 sm:p-6 ${cardStyle}`}>
+          <div className="flex items-center justify-between">
+            <div className={`h-5 w-28 animate-pulse rounded ${bar}`} />
+            <div className={`h-10 w-10 animate-pulse rounded-xl ${bar}`} />
+          </div>
+          <div className={`mt-6 h-9 w-48 animate-pulse rounded ${bar}`} />
+          <div className={`mt-3 h-4 w-32 animate-pulse rounded ${bar}`} />
+          <div className={`mt-5 h-6 w-20 animate-pulse rounded-full ${bar}`} />
+          <div className="mt-6 space-y-3 border-t border-slate-700/40 pt-5">
+            <div className={`h-4 w-60 animate-pulse rounded ${bar}`} />
+            <div className={`h-4 w-56 animate-pulse rounded ${bar}`} />
+            <div className={`h-4 w-40 animate-pulse rounded ${bar}`} />
+          </div>
+        </div>
+
+        <div className={`rounded-2xl border p-5 sm:p-6 ${cardStyle}`}>
+          <div className="flex items-center justify-between">
+            <div className={`h-5 w-36 animate-pulse rounded ${bar}`} />
+            <div className={`h-6 w-6 animate-pulse rounded ${bar}`} />
+          </div>
+          <div className={`mt-4 h-4 w-full animate-pulse rounded ${bar}`} />
+          <div className={`mt-2 h-4 w-2/3 animate-pulse rounded ${bar}`} />
+          <div className={`mt-6 h-36 w-full animate-pulse rounded-xl ${bar}`} />
+        </div>
+      </div>
+
+      <div className={`rounded-2xl border p-5 sm:p-6 ${cardStyle}`}>
+        <div className={`h-5 w-36 animate-pulse rounded ${bar}`} />
+        <div className={`mt-2 h-4 w-64 animate-pulse rounded ${bar}`} />
+        <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2].map((item) => (
+            <div
+              key={item}
+              className={`space-y-3 rounded-xl border p-5 ${cardStyle}`}
+            >
+              <div className={`h-5 w-32 animate-pulse rounded ${bar}`} />
+              <div className={`h-7 w-24 animate-pulse rounded ${bar}`} />
+              <div className={`h-4 w-40 animate-pulse rounded ${bar}`} />
+              <div className={`mt-4 h-10 w-full animate-pulse rounded-lg ${bar}`} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const Billing = () => {
   const { organizationId } = useOutletContext();
   const { theme } = useTheme();
@@ -36,6 +105,8 @@ export const Billing = () => {
   const [error, setError] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
   const [message, setMessage] = useState("");
+
+  const loadingTimeoutRef = useRef(null);
 
   // ================= THEME STYLES =================
 
@@ -63,92 +134,122 @@ export const Billing = () => {
     ? "border-slate-700"
     : "border-slate-100";
 
+  useEffect(() => {
+    return () => {
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current);
+      }
+    };
+  }, []);
+
   // ================= FETCH BILLING DATA =================
 
-  const fetchBillingData = useCallback(async (isRefresh = false) => {
-    if (!organizationId) {
-      setError("Organization ID is missing.");
-      setLoading(false);
-      return;
-    }
-
-    try {
-      if (isRefresh) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
+  const fetchBillingData = useCallback(
+    async (isRefresh = false) => {
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current);
+        loadingTimeoutRef.current = null;
       }
 
-      setError("");
+      if (!organizationId) {
+        setError("Organization ID is missing.");
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
 
-      const [
-        subscriptionResult,
-        plansResult,
-      ] = await Promise.allSettled([
-        getOrganizationSubscription(organizationId),
-        getActivePlans(),
-      ]);
+      const startTime = Date.now();
 
-      // Subscription
-      if (subscriptionResult.status === "fulfilled") {
-        const result = subscriptionResult.value;
-
-        setSubscription(
-          result?.subscription ||
-          result?.data?.subscription ||
-          null
-        );
-      } else {
-        const status =
-          subscriptionResult.reason?.response?.status;
-
-        if (status === 404) {
-          setSubscription(null);
+      try {
+        if (isRefresh) {
+          setRefreshing(true);
         } else {
-          throw subscriptionResult.reason;
+          setLoading(true);
+        }
+
+        setError("");
+
+        const [
+          subscriptionResult,
+          plansResult,
+        ] = await Promise.allSettled([
+          getOrganizationSubscription(organizationId),
+          getActivePlans(),
+        ]);
+
+        // Subscription
+        if (subscriptionResult.status === "fulfilled") {
+          const result = subscriptionResult.value;
+
+          setSubscription(
+            result?.subscription ||
+              result?.data?.subscription ||
+              null
+          );
+        } else {
+          const status =
+            subscriptionResult.reason?.response?.status;
+
+          if (status === 404) {
+            setSubscription(null);
+          } else {
+            throw subscriptionResult.reason;
+          }
+        }
+
+        // Available Plans
+        if (plansResult.status === "fulfilled") {
+          const result = plansResult.value;
+
+          const planList = Array.isArray(result)
+            ? result
+            : Array.isArray(result?.plans)
+              ? result.plans
+              : Array.isArray(result?.data?.plans)
+                ? result.data.plans
+                : Array.isArray(result?.data)
+                  ? result.data
+                  : [];
+
+          setPlans(planList);
+        } else {
+          console.error(
+            "Failed to load plans:",
+            plansResult.reason
+          );
+        }
+      } catch (err) {
+        console.error("Fetch Billing Error:", err);
+
+        setError(
+          err?.response?.data?.message ||
+            err?.response?.data?.msg ||
+            err?.message ||
+            "Failed to load billing information."
+        );
+      } finally {
+        setRefreshing(false);
+
+        if (!isRefresh) {
+          const elapsedTime = Date.now() - startTime;
+          const remainingTime = Math.max(0, LOADING_DURATION - elapsedTime);
+
+          loadingTimeoutRef.current = setTimeout(() => {
+            setLoading(false);
+            loadingTimeoutRef.current = null;
+          }, remainingTime);
+        } else {
+          setLoading(false);
         }
       }
-
-      // Available Plans
-      if (plansResult.status === "fulfilled") {
-        const result = plansResult.value;
-
-        const planList = Array.isArray(result)
-          ? result
-          : Array.isArray(result?.plans)
-            ? result.plans
-            : Array.isArray(result?.data?.plans)
-              ? result.data.plans
-              : Array.isArray(result?.data)
-                ? result.data
-                : [];
-
-        setPlans(planList);
-      } else {
-        console.error(
-          "Failed to load plans:",
-          plansResult.reason
-        );
-      }
-    } catch (err) {
-      console.error("Fetch Billing Error:", err);
-
-      setError(
-        err?.response?.data?.message ||
-        err?.response?.data?.msg ||
-        err?.message ||
-        "Failed to load billing information."
-      );
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [organizationId]);
+    },
+    [organizationId]
+  );
 
   // ================= INITIAL FETCH =================
 
   useEffect(() => {
-    fetchBillingData();
+    fetchBillingData(false);
   }, [fetchBillingData]);
 
   // ================= CANCEL SUBSCRIPTION =================
@@ -174,22 +275,22 @@ export const Billing = () => {
 
       setSubscription(
         result?.subscription ||
-        result?.data?.subscription ||
-        null
+          result?.data?.subscription ||
+          null
       );
 
       setMessage(
         result?.message ||
-        "Subscription canceled successfully."
+          "Subscription canceled successfully."
       );
     } catch (err) {
       console.error("Cancel Subscription Error:", err);
 
       setError(
         err?.response?.data?.message ||
-        err?.response?.data?.msg ||
-        err?.message ||
-        "Unable to cancel subscription."
+          err?.response?.data?.msg ||
+          err?.message ||
+          "Unable to cancel subscription."
       );
     } finally {
       setActionLoading(false);
@@ -252,20 +353,11 @@ export const Billing = () => {
 
   if (loading) {
     return (
-      <div
-        className={`flex min-h-60 items-center justify-center transition-colors duration-300 ${pageStyle}`}
-      >
-        <div className="flex flex-col items-center gap-3">
-          <RefreshCw
-            className="animate-spin text-purple-600"
-            size={28}
-          />
-
-          <p className={`text-sm ${descriptionStyle}`}>
-            Loading billing information...
-          </p>
-        </div>
-      </div>
+      <BillingSkeleton
+        pageStyle={pageStyle}
+        cardStyle={cardStyle}
+        isDark={isDark}
+      />
     );
   }
 

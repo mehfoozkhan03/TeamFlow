@@ -1,12 +1,12 @@
-
 import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
-import { useOutletContext  } from "react-router-dom";
+import { useOutletContext } from "react-router-dom";
 
 import {
   getLeaderTasks,
@@ -17,6 +17,9 @@ import {
 } from "../../../Services/LeaderServices";
 
 import CreateTaskModal from "../../Modals/CreateTaskModal";
+import { TasksSkeleton } from "../../../ResuableComponents/DashboardSkeleton/DashboardSkeleton";
+
+const LOADING_DURATION = 1000;
 
 // ================= CONSTANTS =================
 
@@ -158,7 +161,7 @@ const getAssignees = (task) => {
 // ================= TASKS PAGE =================
 
 const Tasks = () => {
-  const {orgId,teamId,organization,team,organizationName,teamName,leaderUser,} = useOutletContext();
+  const { orgId } = useOutletContext();
 
   const [tasks, setTasks] = useState([]);
   const [projects, setProjects] = useState([]);
@@ -181,9 +184,16 @@ const Tasks = () => {
     status: "All",
   });
 
+  const loadingTimeoutRef = useRef(null);
+
   // ================= FETCH TASKS =================
 
   const fetchTasks = useCallback(async () => {
+    if (loadingTimeoutRef.current) {
+      clearTimeout(loadingTimeoutRef.current);
+      loadingTimeoutRef.current = null;
+    }
+
     if (!orgId) {
       setTasks([]);
       setError("Organization ID is missing.");
@@ -191,12 +201,13 @@ const Tasks = () => {
       return;
     }
 
+    const startTime = Date.now();
+
     try {
       setLoading(true);
       setError("");
 
       const response = await getLeaderTasks(orgId);
-
       const taskList = getArrayFromResponse(response, "tasks");
 
       setTasks(taskList);
@@ -208,12 +219,25 @@ const Tasks = () => {
           "Failed to load tasks."
       );
     } finally {
-      setLoading(false);
+      const elapsedTime = Date.now() - startTime;
+      const remainingTime = Math.max(0, LOADING_DURATION - elapsedTime);
+
+      loadingTimeoutRef.current = setTimeout(() => {
+        setLoading(false);
+        loadingTimeoutRef.current = null;
+      }, remainingTime);
     }
   }, [orgId]);
 
   useEffect(() => {
     fetchTasks();
+
+    return () => {
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current);
+        loadingTimeoutRef.current = null;
+      }
+    };
   }, [fetchTasks]);
 
   // ================= FETCH PROJECTS =================
@@ -229,18 +253,12 @@ const Tasks = () => {
       setProjectsLoading(true);
 
       const response = await getLeaderProjects(orgId);
-
-      const projectList = getArrayFromResponse(
-        response,
-        "projects"
-      );
+      const projectList = getArrayFromResponse(response, "projects");
 
       setProjects(projectList);
     } catch (err) {
       console.error("Fetch Projects Error:", err);
-
       setProjects([]);
-
       setError(
         err.response?.data?.message ||
           "Failed to load projects."
@@ -264,11 +282,7 @@ const Tasks = () => {
 
     try {
       const response = await getLeaderMembers(orgId);
-
-      const memberList = getArrayFromResponse(
-        response,
-        "members"
-      );
+      const memberList = getArrayFromResponse(response, "members");
 
       const normalizedMembers = memberList.map((item) => {
         const user = item.user || item;
@@ -440,10 +454,8 @@ const Tasks = () => {
     const priority = normalizePriority(task.priority);
 
     return (
-      <div className="rounded-xl border border-gray-200 bg-white p-3 transition hover:shadow-md px-4 py-4">
-
+      <div className="rounded-xl border border-gray-200 bg-white px-4 py-4 transition hover:shadow-md dark:bg-slate-900">
         <div className="mb-3 flex items-center justify-between">
-
           <span
             className={`rounded-md px-2 py-1 text-[10px] font-semibold uppercase ${
               priorityStyles[priority] ||
@@ -454,7 +466,6 @@ const Tasks = () => {
           </span>
 
           <div className="flex items-center gap-2">
-
             <button
               type="button"
               onClick={() => handleStatusChange(task)}
@@ -474,7 +485,6 @@ const Tasks = () => {
             >
               ×
             </button>
-
           </div>
         </div>
 
@@ -487,7 +497,6 @@ const Tasks = () => {
         </p>
 
         <div className="mt-5 flex items-center justify-between">
-
           <span
             className={`text-[10px] ${
               overdue ? "text-red-500" : "text-gray-500"
@@ -498,7 +507,6 @@ const Tasks = () => {
           </span>
 
           <div className="flex -space-x-2">
-
             {assignees.map((member, index) => (
               <div
                 key={member._id || index}
@@ -514,10 +522,8 @@ const Tasks = () => {
                 Unassigned
               </span>
             )}
-
           </div>
         </div>
-
       </div>
     );
   };
@@ -526,10 +532,8 @@ const Tasks = () => {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f8f9fc]">
-        <div className="text-sm text-gray-500">
-          Loading tasks...
-        </div>
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+        <TasksSkeleton />
       </div>
     );
   }
@@ -537,16 +541,11 @@ const Tasks = () => {
   // ================= MAIN UI =================
 
   return (
-    <div className="flex min-h-screen bg-[#f8f9fc]">
-
+    <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950">
       <div className="flex min-w-0 flex-1 flex-col">
-
         <main className="flex-1 p-5 md:p-7">
-
           {/* HEADER */}
-
           <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-
             <div>
               <h1 className="text-2xl font-semibold text-gray-900">
                 Task Management
@@ -567,14 +566,11 @@ const Tasks = () => {
                 ? "Loading projects..."
                 : "+ Create Task"}
             </button>
-
           </div>
 
           {/* ERROR */}
-
           {error && (
             <div className="mb-5 flex items-center justify-between rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-600">
-
               <span>{error}</span>
 
               <button
@@ -584,20 +580,14 @@ const Tasks = () => {
               >
                 ×
               </button>
-
             </div>
           )}
 
           {/* TOOLBAR */}
-
-          <div className="mb-5 rounded-xl border border-gray-200 bg-white p-3">
-
+          <div className="mb-5 rounded-xl border border-gray-200 bg-white p-3 dark:bg-slate-900">
             <div className="flex flex-col justify-between gap-3 xl:flex-row xl:items-center">
-
               {/* VIEW SWITCH */}
-
               <div className="flex gap-2">
-
                 {["Kanban", "List"].map((item) => (
                   <button
                     type="button"
@@ -612,13 +602,10 @@ const Tasks = () => {
                     {item === "Kanban" ? "▦" : "☰"} {item}
                   </button>
                 ))}
-
               </div>
 
               {/* FILTERS */}
-
               <div className="flex flex-wrap gap-2">
-
                 <FilterSelect
                   value={filters.project}
                   onChange={(value) =>
@@ -694,16 +681,13 @@ const Tasks = () => {
                 >
                   Reset
                 </button>
-
               </div>
             </div>
           </div>
 
           {/* EMPTY STATE */}
-
           {filteredTasks.length === 0 && (
-            <div className="rounded-xl border border-gray-200 bg-white p-10 text-center">
-
+            <div className="rounded-xl border border-gray-200 bg-white p-10 text-center dark:bg-slate-900">
               <h3 className="text-sm font-semibold text-gray-700">
                 No tasks found
               </h3>
@@ -720,15 +704,12 @@ const Tasks = () => {
               >
                 Create Task
               </button>
-
             </div>
           )}
 
           {/* KANBAN VIEW */}
-
           {view === "Kanban" && filteredTasks.length > 0 && (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-
               {columns.map((column) => {
                 const columnTasks = filteredTasks.filter(
                   (task) =>
@@ -740,11 +721,8 @@ const Tasks = () => {
                     key={column.value}
                     className="min-h-100 rounded-xl bg-[#f1f2f7] p-3"
                   >
-
                     <div className="mb-4 flex items-center justify-between">
-
                       <div className="flex items-center gap-2">
-
                         <span
                           className={`h-2 w-2 rounded-full ${column.color}`}
                         />
@@ -756,7 +734,6 @@ const Tasks = () => {
                         <span className="text-[10px] text-gray-400">
                           {columnTasks.length}
                         </span>
-
                       </div>
 
                       <button
@@ -767,16 +744,11 @@ const Tasks = () => {
                       >
                         +
                       </button>
-
                     </div>
 
                     <div className="space-y-3">
-
                       {columnTasks.map((task) => (
-                        <TaskCard
-                          key={task._id}
-                          task={task}
-                        />
+                        <TaskCard key={task._id} task={task} />
                       ))}
 
                       <button
@@ -787,25 +759,19 @@ const Tasks = () => {
                       >
                         + Add task
                       </button>
-
                     </div>
                   </div>
                 );
               })}
-
             </div>
           )}
 
           {/* LIST VIEW */}
-
           {view === "List" && filteredTasks.length > 0 && (
-            <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
-
+            <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white dark:bg-slate-900">
               <table className="w-full min-w-212.5 text-left">
-
                 <thead className="bg-gray-50">
                   <tr className="text-[11px] text-gray-400">
-
                     {[
                       "Task Name",
                       "Project",
@@ -822,12 +788,10 @@ const Tasks = () => {
                         {heading}
                       </th>
                     ))}
-
                   </tr>
                 </thead>
 
                 <tbody>
-
                   {filteredTasks.map((task) => {
                     const assignees = getAssignees(task);
                     const priority = normalizePriority(task.priority);
@@ -837,7 +801,6 @@ const Tasks = () => {
                         key={task._id}
                         className="border-t border-gray-100"
                       >
-
                         <td className="px-4 py-4 text-xs font-semibold">
                           {task.title}
                         </td>
@@ -880,7 +843,6 @@ const Tasks = () => {
 
                         <td className="px-4 py-4">
                           <div className="flex gap-3">
-
                             <button
                               type="button"
                               onClick={() => handleStatusChange(task)}
@@ -898,31 +860,25 @@ const Tasks = () => {
                             >
                               Delete
                             </button>
-
                           </div>
                         </td>
-
                       </tr>
                     );
                   })}
-
                 </tbody>
               </table>
             </div>
           )}
-
         </main>
       </div>
 
       {/* CREATE TASK MODAL */}
-
       {showModal && (
         <CreateTaskModal
           onClose={() => setShowModal(false)}
           onTaskCreated={handleTaskCreated}
         />
       )}
-
     </div>
   );
 };
@@ -933,7 +889,7 @@ const FilterSelect = ({ value, onChange, options }) => (
   <select
     value={value}
     onChange={(e) => onChange(e.target.value)}
-    className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-[10px] text-gray-600 outline-none focus:border-violet-500"
+    className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-[10px] text-gray-600 outline-none focus:border-violet-500 dark:bg-slate-900"
   >
     {options.map((option) => (
       <option key={option.value} value={option.value}>

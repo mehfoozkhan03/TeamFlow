@@ -1,4 +1,6 @@
 
+import { createPortal } from "react-dom";
+import { Menu, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
@@ -22,6 +24,8 @@ const LeaderLayout = () => {
   const routeState = location.state || {};
 
   const authUser = useSelector((state) => state.user?.user);
+
+  // ================= USER DETAILS =================
 
   const leaderName =
     authUser?.name ||
@@ -60,9 +64,41 @@ const LeaderLayout = () => {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  // CLOSE SIDEBAR WHEN ROUTE CHANGES
+
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [location.pathname]);
+
+  // PREVENT BACKGROUND SCROLL
+
+  useEffect(() => {
+    if (mobileMenuOpen) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [mobileMenuOpen]);
+
+  // CLOSE SIDEBAR WITH ESCAPE KEY
+
+  useEffect(() => {
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        setMobileMenuOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleEscape);
+
+    return () => {
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
 
   // ================= FETCH TEAM AND ORGANIZATION =================
 
@@ -86,7 +122,6 @@ const LeaderLayout = () => {
           );
         }
 
-        // Find selected team
         const membership =
           memberships.find((item) => {
             const id =
@@ -100,7 +135,6 @@ const LeaderLayout = () => {
             );
           }) || memberships[0];
 
-        // Resolve team object
         const currentTeam =
           membership.teamId &&
           typeof membership.teamId === "object"
@@ -113,7 +147,6 @@ const LeaderLayout = () => {
           membership.teamId ||
           membership._id;
 
-        // Resolve team name
         const resolvedTeamName =
           currentTeam?.teamName ||
           currentTeam?.name ||
@@ -123,7 +156,6 @@ const LeaderLayout = () => {
           routeState.team?.name ||
           "Team";
 
-        // Resolve organization
         const organizationValue =
           membership.organizationId ||
           currentTeam.organizationId ||
@@ -148,7 +180,6 @@ const LeaderLayout = () => {
         setTeamId(String(resolvedTeamId));
         setOrgId(String(resolvedOrgId));
 
-        // Fetch organization if not populated
         let currentOrganization =
           typeof organizationValue === "object"
             ? organizationValue
@@ -169,7 +200,6 @@ const LeaderLayout = () => {
         if (!isMounted) return;
 
         setOrganization(currentOrganization);
-
       } catch (err) {
         console.error("Leader layout data error:", err);
 
@@ -188,7 +218,6 @@ const LeaderLayout = () => {
     return () => {
       isMounted = false;
     };
-
   }, [routeState.teamId]);
 
   // ================= ORGANIZATION NAME =================
@@ -227,80 +256,261 @@ const LeaderLayout = () => {
     error,
   };
 
+  // ================= MOBILE SIDEBAR PORTAL =================
+
+  const mobileSidebar = createPortal(
+    <div
+      className={`
+        fixed inset-0 z-[9999] lg:hidden
+        transition-opacity duration-300 ease-in-out
+        ${
+          mobileMenuOpen
+            ? "visible opacity-100"
+            : "invisible opacity-0 pointer-events-none"
+        }
+      `}
+    >
+      {/* BACKDROP */}
+
+      <button
+        type="button"
+        aria-label="Close navigation menu"
+        onClick={() => setMobileMenuOpen(false)}
+        className="
+          absolute inset-0
+          h-full w-full
+          bg-black/50
+        "
+      />
+
+      {/* MOBILE DRAWER */}
+
+      <aside
+        className={`
+          fixed inset-y-0 left-0 z-[10000]
+          h-dvh
+          w-[270px] max-w-[85vw]
+          overflow-hidden
+          border-r border-slate-200
+          bg-white shadow-2xl
+          dark:border-slate-800
+          dark:bg-slate-900
+          transform-gpu
+          transition-transform
+          duration-300
+          ease-in-out
+          ${
+            mobileMenuOpen
+              ? "translate-x-0"
+              : "-translate-x-full"
+          }
+        `}
+      >
+        {/* DRAWER HEADER */}
+
+        <div
+          className="
+            flex h-14 shrink-0
+            items-center justify-between
+            border-b border-slate-200
+            px-4
+            dark:border-slate-800
+          "
+        >
+          <span
+            className="
+              truncate text-sm font-semibold
+              text-slate-900
+              dark:text-slate-100
+            "
+          >
+            {organizationName}
+          </span>
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-label="Close sidebar"
+            className="
+              flex h-9 w-9 shrink-0
+              items-center justify-center
+              rounded-lg
+              text-slate-500
+              transition-colors
+              hover:bg-slate-100
+              dark:text-slate-400
+              dark:hover:bg-slate-800
+            "
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        {/* SIDEBAR CONTENT */}
+
+        <div
+          className="
+            h-[calc(100%-56px)]
+            w-full min-w-0
+            overflow-x-hidden
+            overflow-y-auto
+          "
+        >
+          <Sidebar
+            {...sidebarProps}
+            onNavigate={() => setMobileMenuOpen(false)}
+          />
+        </div>
+      </aside>
+    </div>,
+    document.body
+  );
+
   // ================= UI =================
 
   return (
-    <div className="flex h-dvh w-full min-w-0 overflow-hidden bg-[#f8f9fc] dark:bg-slate-950">
+    <div
+      className="
+        flex h-dvh w-full min-w-0 max-w-full
+        overflow-hidden
+        bg-slate-50 text-slate-900
+        dark:bg-slate-900 dark:text-slate-100
+      "
+    >
+      {/* DESKTOP SIDEBAR */}
 
-      {/* ================= DESKTOP SIDEBAR ================= */}
-
-      <aside className="sticky top-0 hidden h-dvh w-[270px] shrink-0 self-start overflow-hidden lg:block">
-        <div className="h-full w-full overflow-y-auto overflow-x-hidden">
+      <aside
+        className="
+          hidden lg:block
+          h-full w-[270px] min-w-[270px]
+          shrink-0 overflow-hidden
+          border-r border-slate-200
+          bg-white
+          dark:border-slate-800
+          dark:bg-slate-900
+        "
+      >
+        <div
+          className="
+            h-full w-full min-w-0
+            overflow-x-hidden overflow-y-auto
+          "
+        >
           <Sidebar {...sidebarProps} />
         </div>
       </aside>
 
-      {/* ================= MOBILE SIDEBAR DRAWER ================= */}
+      {/* MAIN LAYOUT */}
 
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-[100] lg:hidden">
+      <div
+        className="
+          flex h-full min-h-0
+          w-full min-w-0 max-w-full
+          flex-1 flex-col
+          overflow-hidden
+          bg-slate-50
+          dark:bg-slate-900
+        "
+      >
+        {/* TOPBAR */}
 
-          {/* Overlay */}
+        <header
+          className="
+            relative z-50
+            flex w-full min-w-0
+            shrink-0 items-center
+            border-b border-slate-200
+            bg-white text-slate-900
+            dark:border-slate-800
+            dark:bg-slate-900
+            dark:text-slate-100
+          "
+        >
+          {/* MOBILE MENU BUTTON */}
 
           <button
             type="button"
-            aria-label="Close navigation menu"
-            onClick={() => setMobileMenuOpen(false)}
-            className="absolute inset-0 h-full w-full bg-black/50"
-          />
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Open navigation"
+            aria-expanded={mobileMenuOpen}
+            className="
+              flex h-12 w-12 shrink-0
+              items-center justify-center
+              rounded-lg
+              text-slate-700
+              transition-colors duration-200
+              hover:bg-slate-100
+              dark:text-slate-200
+              dark:hover:bg-slate-800
+              lg:hidden
+            "
+          >
+            <Menu size={22} />
+          </button>
 
-          {/* Sidebar */}
+          {/* TOPBAR CONTENT */}
 
-          <aside className="absolute inset-y-0 left-0 z-[101] h-full w-[min(85vw,270px)] overflow-hidden bg-white shadow-2xl dark:bg-slate-950">
-            <div className="h-full w-full overflow-y-auto overflow-x-hidden">
-              <Sidebar
-                {...sidebarProps}
-                onNavigate={() => setMobileMenuOpen(false)}
-              />
-            </div>
-          </aside>
-        </div>
-      )}
+          <div className="min-w-0 flex-1">
+            <Topbar
+              role="leader"
+              orgId={orgId}
+              teamId={teamId}
+              organization={organization}
+              team={team}
+              organizationName={organizationName}
+              teamName={teamName}
+              user={leaderUser}
+              onMenuClick={() => setMobileMenuOpen(true)}
+            />
+          </div>
+        </header>
 
-      {/* ================= MAIN LAYOUT ================= */}
+        {/* PAGE CONTENT */}
 
-      <div className="flex h-dvh min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-
-        {/* ================= TOPBAR ================= */}
-
-        <Topbar
-          role="leader"
-          orgId={orgId}
-          teamId={teamId}
-          organization={organization}
-          team={team}
-          organizationName={organizationName}
-          teamName={teamName}
-          user={leaderUser}
-          onMenuClick={() => setMobileMenuOpen(true)}
-        />
-
-        {/* ================= PAGE CONTENT ================= */}
-
-        <main className="min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
-
+        <main
+          className="
+            relative
+            min-h-0 min-w-0
+            w-full max-w-full
+            flex-1
+            overflow-x-hidden
+            overflow-y-auto
+            overscroll-contain
+            bg-slate-50
+            text-slate-900
+            dark:bg-slate-900
+            dark:text-slate-100
+          "
+        >
           {error ? (
-            <div className="p-4 sm:p-6">
-              <p className="break-words rounded-lg bg-red-50 p-3 text-sm text-red-500">
+            <div className="w-full min-w-0 p-4 sm:p-6">
+              <p
+                className="
+                  w-full max-w-full
+                  break-words
+                  rounded-lg
+                  border border-red-200
+                  bg-red-50
+                  p-3 text-sm text-red-600
+                  dark:border-red-900/50
+                  dark:bg-red-950/30
+                  dark:text-red-400
+                "
+              >
                 {error}
               </p>
             </div>
           ) : (
-            <Outlet context={sharedData} />
+            <div className="w-full min-w-0 max-w-full">
+              <Outlet context={sharedData} />
+            </div>
           )}
-
         </main>
       </div>
+
+      {/* PORTAL DRAWER */}
+
+      {mobileSidebar}
     </div>
   );
 };

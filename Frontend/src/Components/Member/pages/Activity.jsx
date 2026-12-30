@@ -120,32 +120,47 @@ export const Activity = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const LOADING_DURATION = 1000;
+
   const fetchActivities = useCallback(async () => {
-    if (!organizationId) {
-      setActivities([]);
+  if (!organizationId) {
+    setActivities([]);
+    setLoading(false);
+    return;
+  }
+
+  const startTime = Date.now();
+
+  try {
+    setLoading(true);
+    setError("");
+
+    const response = await getMemberActivities(organizationId);
+
+    const activityData = response?.data;
+
+    setActivities(
+      Array.isArray(activityData) ? activityData : []
+    );
+  } catch (err) {
+    console.error("Failed to fetch activities:", err);
+
+    setError(
+      err.response?.data?.message || "Failed to load team activities."
+    );
+  } finally {
+    const elapsedTime = Date.now() - startTime;
+
+    const remainingTime = Math.max(
+      0,
+      LOADING_DURATION - elapsedTime
+    );
+
+    setTimeout(() => {
       setLoading(false);
-      return;
-    }
-
-    try {
-      setLoading(true);
-      setError("");
-
-      const response = await getMemberActivities(organizationId);
-
-      const activityData = response?.data;
-
-      setActivities(Array.isArray(activityData) ? activityData : []);
-    } catch (err) {
-      console.error("Failed to fetch activities:", err);
-
-      setError(
-        err.response?.data?.message || "Failed to load team activities."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [organizationId]);
+    }, remainingTime);
+  }
+}, [organizationId]);
 
   useEffect(() => {
     fetchActivities();

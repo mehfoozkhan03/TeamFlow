@@ -1,5 +1,4 @@
-
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 
 import {
@@ -8,6 +7,9 @@ import {
   inviteLeaderMember,
   removeLeaderMember,
 } from "../../../Services/LeaderServices";
+import { TeamMembersSkeleton } from "../../../ResuableComponents/DashboardSkeleton/DashboardSkeleton";
+
+const LOADING_DURATION = 1000;
 
 const avatarColors = [
   "bg-purple-100 text-purple-700",
@@ -28,7 +30,7 @@ const getInitials = (name = "") =>
 
 const TeamMembers = () => {
   // IDs are supplied by LeaderLayout; they are no longer URL params.
-  const { orgId, teamId } = useOutletContext();
+  const { orgId } = useOutletContext();
 
   const [members, setMembers] = useState([]);
   const [tasks, setTasks] = useState([]);
@@ -48,6 +50,8 @@ const TeamMembers = () => {
     email: "",
     role: "member",
   });
+
+  const loadingTimeoutRef = useRef(null);
 
   // -----------------------------------
   // NORMALIZE MEMBER RESPONSE
@@ -83,11 +87,18 @@ const TeamMembers = () => {
   // -----------------------------------
 
   const fetchTeamData = useCallback(async () => {
+    if (loadingTimeoutRef.current) {
+      clearTimeout(loadingTimeoutRef.current);
+      loadingTimeoutRef.current = null;
+    }
+
     if (!orgId) {
       setError("Organization ID is missing.");
       setLoading(false);
       return;
     }
+
+    const startTime = Date.now();
 
     try {
       setLoading(true);
@@ -100,7 +111,8 @@ const TeamMembers = () => {
 
       setMembers(normalizeMembers(memberResponse));
 
-      const taskPayload = taskResponse?.data?.data ?? taskResponse?.data ?? taskResponse;
+      const taskPayload =
+        taskResponse?.data?.data ?? taskResponse?.data ?? taskResponse;
       const taskList = Array.isArray(taskPayload)
         ? taskPayload
         : taskPayload?.tasks || taskPayload?.data?.tasks || [];
@@ -114,12 +126,25 @@ const TeamMembers = () => {
           "Failed to load organization members."
       );
     } finally {
-      setLoading(false);
+      const elapsedTime = Date.now() - startTime;
+      const remainingTime = Math.max(0, LOADING_DURATION - elapsedTime);
+
+      loadingTimeoutRef.current = setTimeout(() => {
+        setLoading(false);
+        loadingTimeoutRef.current = null;
+      }, remainingTime);
     }
   }, [orgId]);
 
   useEffect(() => {
     fetchTeamData();
+
+    return () => {
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current);
+        loadingTimeoutRef.current = null;
+      }
+    };
   }, [fetchTeamData]);
 
   // -----------------------------------
@@ -270,10 +295,8 @@ const TeamMembers = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#f8f9fc]">
-        <p className="text-sm text-gray-500">
-          Loading team members...
-        </p>
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+        <TeamMembersSkeleton />
       </div>
     );
   }
@@ -283,19 +306,17 @@ const TeamMembers = () => {
   // -----------------------------------
 
   return (
-    <div className="flex min-h-screen bg-[#f8f9fc] px-4 py-4">
-      <div className="flex-1 min-w-0 flex flex-col">
+    <div className="flex min-h-screen bg-slate-50 px-4 py-4 dark:bg-slate-950">
+      <div className="flex min-w-0 flex-1 flex-col">
         <main className="flex-1 p-5 md:p-7">
-
           {/* HEADER */}
-
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7">
+          <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
-              <h1 className="text-2xl font-semibold text-gray-900">
+              <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">
                 Team Members
               </h1>
 
-              <p className="text-xs text-gray-500 mt-2">
+              <p className="mt-2 text-xs text-gray-500">
                 Manage roles, assignments and team progress.
               </p>
             </div>
@@ -306,7 +327,7 @@ const TeamMembers = () => {
                 setSuccess("");
                 setShowInvite(true);
               }}
-              className="flex items-center justify-center gap-2 px-5 py-3 bg-violet-600 text-white rounded-lg text-xs font-semibold hover:bg-violet-700 shadow-sm"
+              className="flex items-center justify-center gap-2 rounded-lg bg-violet-600 px-5 py-3 text-xs font-semibold text-white shadow-sm hover:bg-violet-700"
             >
               <span className="text-lg">+</span>
               Invite Members
@@ -314,9 +335,8 @@ const TeamMembers = () => {
           </div>
 
           {/* MESSAGES */}
-
           {error && (
-            <div className="flex items-center justify-between bg-red-50 border border-red-200 text-red-600 rounded-lg p-3 mb-4 text-xs">
+            <div className="mb-4 flex items-center justify-between rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-600">
               {error}
 
               <button onClick={() => setError("")}>×</button>
@@ -324,7 +344,7 @@ const TeamMembers = () => {
           )}
 
           {success && (
-            <div className="flex items-center justify-between bg-green-50 border border-green-200 text-green-700 rounded-lg p-3 mb-4 text-xs">
+            <div className="mb-4 flex items-center justify-between rounded-lg border border-green-200 bg-green-50 p-3 text-xs text-green-700">
               {success}
 
               <button onClick={() => setSuccess("")}>×</button>
@@ -332,38 +352,37 @@ const TeamMembers = () => {
           )}
 
           {/* OWNER CARD */}
-
-          <div className="bg-linear-to-r from-purple-50 to-white border border-purple-200 rounded-xl p-5 mb-5">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="mb-5 rounded-xl border border-purple-200 bg-linear-to-r from-purple-50 to-white p-5">
+            <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
               <div className="flex items-center gap-4">
                 <div className="relative">
-                  <div className="w-11 h-11 rounded-full bg-purple-100 text-purple-700 flex items-center justify-center font-bold text-xs">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-purple-100 text-xs font-bold text-purple-700">
                     {owner?.initials || "—"}
                   </div>
 
                   {owner && (
-                    <span className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-purple-600 text-white text-[10px] flex items-center justify-center">
+                    <span className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-purple-600 text-[10px] text-white">
                       ★
                     </span>
                   )}
                 </div>
 
                 <div>
-                  <p className="text-[10px] text-violet-600 font-semibold mb-1">
+                  <p className="mb-1 text-[10px] font-semibold text-violet-600">
                     Organization owner
                   </p>
 
-                  <h2 className="text-sm font-semibold text-gray-900">
+                  <h2 className="text-sm font-semibold text-gray-900 dark:text-white">
                     {owner?.name || "Owner information unavailable"}
                   </h2>
 
-                  <p className="text-[10px] text-gray-400 mt-1">
+                  <p className="mt-1 text-[10px] text-gray-400">
                     {owner?.email || "Owner details not available"}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 border border-gray-200 bg-white rounded-lg p-3">
+              <div className="flex items-center gap-3 rounded-lg border border-gray-200 bg-white p-3 dark:bg-slate-900">
                 <span className="text-xl text-violet-600">♙</span>
 
                 <div>
@@ -371,7 +390,7 @@ const TeamMembers = () => {
                     Organization permissions
                   </p>
 
-                  <p className="text-[10px] text-gray-400 mt-1">
+                  <p className="mt-1 text-[10px] text-gray-400">
                     Based on your assigned organization role.
                   </p>
                 </div>
@@ -380,16 +399,14 @@ const TeamMembers = () => {
           </div>
 
           {/* MEMBER DIRECTORY */}
-
-          <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
-
-            <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:bg-slate-900">
+            <div className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
               <div>
                 <h2 className="text-sm font-semibold text-gray-800">
                   Member directory
                 </h2>
 
-                <p className="text-[10px] text-gray-400 mt-1">
+                <p className="mt-1 text-[10px] text-gray-400">
                   {activeMembers.length} active members
                 </p>
               </div>
@@ -404,16 +421,15 @@ const TeamMembers = () => {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search members..."
-                  className="w-full border border-gray-200 rounded-lg py-2.5 pl-9 pr-3 text-xs outline-none focus:border-violet-500"
+                  className="w-full rounded-lg border border-gray-200 py-2.5 pl-9 pr-3 text-xs outline-none focus:border-violet-500"
                 />
               </div>
             </div>
 
             {/* TABLE */}
-
             <div className="overflow-x-auto">
               <table className="w-full min-w-212.5">
-                <thead className="bg-gray-50 border-y border-gray-100">
+                <thead className="border-y border-gray-100 bg-gray-50">
                   <tr className="text-left text-[10px] text-gray-400">
                     <th className="px-5 py-4 font-medium">Member</th>
                     <th className="px-5 py-4 font-medium">Assigned</th>
@@ -428,12 +444,12 @@ const TeamMembers = () => {
                   {filteredMembers.map((member) => (
                     <tr
                       key={member.id}
-                      className="border-b border-gray-100 hover:bg-gray-50 transition"
+                      className="border-b border-gray-100 transition hover:bg-gray-50"
                     >
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-3">
                           <div
-                            className={`w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold ${member.color}`}
+                            className={`flex h-10 w-10 items-center justify-center rounded-full text-xs font-bold ${member.color}`}
                           >
                             {member.initials}
                           </div>
@@ -443,11 +459,11 @@ const TeamMembers = () => {
                               {member.name}
                             </p>
 
-                            <p className="text-[10px] text-gray-400 mt-1">
+                            <p className="mt-1 text-[10px] text-gray-400">
                               {member.email}
                             </p>
 
-                            <p className="text-[10px] text-violet-600 mt-1 capitalize">
+                            <p className="mt-1 text-[10px] capitalize text-violet-600">
                               {member.role}
                             </p>
                           </div>
@@ -468,9 +484,9 @@ const TeamMembers = () => {
 
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-2">
-                          <div className="w-16 h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                          <div className="h-1.5 w-16 overflow-hidden rounded-full bg-gray-100">
                             <div
-                              className="h-full bg-violet-600 rounded-full"
+                              className="h-full rounded-full bg-violet-600"
                               style={{
                                 width: `${member.completion}%`,
                               }}
@@ -486,7 +502,7 @@ const TeamMembers = () => {
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-2">
                           <span
-                            className={`w-1.5 h-1.5 rounded-full ${
+                            className={`h-1.5 w-1.5 rounded-full ${
                               member.status === "active"
                                 ? "bg-green-500"
                                 : "bg-amber-500"
@@ -505,7 +521,7 @@ const TeamMembers = () => {
                         </div>
                       </td>
 
-                      <td className="px-5 py-4 relative">
+                      <td className="relative px-5 py-4">
                         <button
                           onClick={() =>
                             setActiveMenu(
@@ -514,13 +530,13 @@ const TeamMembers = () => {
                                 : member.id
                             )
                           }
-                          className="text-gray-400 hover:text-violet-600 text-lg"
+                          className="text-lg text-gray-400 hover:text-violet-600"
                         >
                           ⋯
                         </button>
 
                         {activeMenu === member.id && (
-                          <div className="absolute right-8 top-12 z-20 bg-white border border-gray-200 shadow-lg rounded-lg w-36 py-2">
+                          <div className="absolute right-8 top-12 z-20 w-36 rounded-lg border border-gray-200 bg-white py-2 shadow-lg dark:bg-slate-900">
                             <button
                               onClick={() => {
                                 alert(
@@ -529,7 +545,7 @@ const TeamMembers = () => {
 
                                 setActiveMenu(null);
                               }}
-                              className="w-full text-left px-3 py-2 text-xs hover:bg-gray-50"
+                              className="w-full px-3 py-2 text-left text-xs hover:bg-gray-50"
                             >
                               View details
                             </button>
@@ -539,7 +555,7 @@ const TeamMembers = () => {
                               onClick={() =>
                                 handleRemoveMember(member)
                               }
-                              className="w-full text-left px-3 py-2 text-xs text-red-500 hover:bg-red-50 disabled:opacity-50"
+                              className="w-full px-3 py-2 text-left text-xs text-red-500 hover:bg-red-50 disabled:opacity-50"
                             >
                               {removing === member.id
                                 ? "Removing..."
@@ -555,7 +571,7 @@ const TeamMembers = () => {
                     <tr>
                       <td
                         colSpan="6"
-                        className="text-center py-12 text-xs text-gray-400"
+                        className="py-12 text-center text-xs text-gray-400"
                       >
                         No team members found.
                       </td>
@@ -569,24 +585,23 @@ const TeamMembers = () => {
       </div>
 
       {/* INVITE MODAL */}
-
       {showInvite && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-md rounded-xl p-6 shadow-xl">
-            <div className="flex items-center justify-between mb-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl dark:bg-slate-900">
+            <div className="mb-5 flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-semibold text-gray-900">
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
                   Invite Team Member
                 </h2>
 
-                <p className="text-xs text-gray-400 mt-1">
+                <p className="mt-1 text-xs text-gray-400">
                   Send an organization invitation by email.
                 </p>
               </div>
 
               <button
                 onClick={() => setShowInvite(false)}
-                className="text-gray-400 text-2xl hover:text-gray-700"
+                className="text-2xl text-gray-400 hover:text-gray-700"
               >
                 ×
               </button>
@@ -594,7 +609,7 @@ const TeamMembers = () => {
 
             <form onSubmit={handleInvite} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-2">
+                <label className="mb-2 block text-xs font-medium text-gray-700">
                   Email Address
                 </label>
 
@@ -609,12 +624,12 @@ const TeamMembers = () => {
                     }))
                   }
                   placeholder="Enter email address"
-                  className="w-full border border-gray-200 rounded-lg p-3 text-xs outline-none focus:border-violet-500"
+                  className="w-full rounded-lg border border-gray-200 p-3 text-xs outline-none focus:border-violet-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-2">
+                <label className="mb-2 block text-xs font-medium text-gray-700">
                   Member Role
                 </label>
 
@@ -626,7 +641,7 @@ const TeamMembers = () => {
                       role: e.target.value,
                     }))
                   }
-                  className="w-full border border-gray-200 rounded-lg p-3 text-xs outline-none focus:border-violet-500"
+                  className="w-full rounded-lg border border-gray-200 p-3 text-xs outline-none focus:border-violet-500"
                 >
                   <option value="member">Member</option>
                   <option value="manager">Manager</option>
@@ -637,7 +652,7 @@ const TeamMembers = () => {
                 <button
                   type="button"
                   onClick={() => setShowInvite(false)}
-                  className="px-4 py-2.5 border border-gray-200 rounded-lg text-xs hover:bg-gray-50"
+                  className="rounded-lg border border-gray-200 px-4 py-2.5 text-xs hover:bg-gray-50"
                 >
                   Cancel
                 </button>
@@ -645,7 +660,7 @@ const TeamMembers = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2.5 bg-violet-600 text-white rounded-lg text-xs font-semibold hover:bg-violet-700 disabled:opacity-50"
+                  className="rounded-lg bg-violet-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-violet-700 disabled:opacity-50"
                 >
                   {submitting ? "Sending..." : "Send Invitation"}
                 </button>

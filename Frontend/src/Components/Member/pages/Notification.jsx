@@ -88,31 +88,45 @@ export const Notification = () => {
     ? "text-slate-400"
     : "text-slate-500";
 
+    const LOADING_DURATION = 1000;
+
   // Fetch notifications from MongoDB.
-  const fetchNotifications = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError("");
 
-      const response = await getNotifications();
+const fetchNotifications = useCallback(async () => {
+  const startTime = Date.now();
 
-      setNotifications(
-        Array.isArray(response?.data) ? response.data : []
-      );
-    } catch (err) {
-      console.error(
-        "Fetch Notifications Error:",
-        err.response?.data || err
-      );
+  try {
+    setLoading(true);
+    setError("");
 
-      setError(
-        err.response?.data?.message ||
-          "Failed to load notifications."
-      );
-    } finally {
+    const response = await getNotifications();
+
+    setNotifications(
+      Array.isArray(response?.data) ? response.data : []
+    );
+  } catch (err) {
+    console.error(
+      "Fetch Notifications Error:",
+      err.response?.data || err
+    );
+
+    setError(
+      err.response?.data?.message ||
+        "Failed to load notifications."
+    );
+  } finally {
+    const elapsedTime = Date.now() - startTime;
+
+    const remainingTime = Math.max(
+      0,
+      LOADING_DURATION - elapsedTime
+    );
+
+    setTimeout(() => {
       setLoading(false);
-    }
-  }, []);
+    }, remainingTime);
+  }
+}, []);
 
   useEffect(() => {
     fetchNotifications();

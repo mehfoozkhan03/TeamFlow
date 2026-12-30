@@ -1,6 +1,12 @@
-/* Main stylesheet entry point. global.css loads Tailwind CSS v4 and the TeamFlow design system. */
+
 @import "./global.css";
 @import "tailwindcss";
+
+/* TeamFlow theme configuration */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Your remaining CSS continues below */
+
 
 
 

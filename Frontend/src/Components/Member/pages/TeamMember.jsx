@@ -16,86 +16,105 @@ export const TeamMember = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    let isMounted = true;
+  const LOADING_DURATION = 1000;
 
-    const fetchTeamMembers = async () => {
-      try {
-        setLoading(true);
-        setError("");
+ 
+useEffect(() => {
+  let isMounted = true;
+  let timer;
 
-        const response = await getMyTeams();
+  const fetchTeamMembers = async () => {
+    const startTime = Date.now();
 
-        console.log("My Teams:", response);
+    try {
+      setLoading(true);
+      setError("");
 
-        const teams = response?.teams || [];
+      const response = await getMyTeams();
 
-        if (!isMounted) return;
+      console.log("My Teams:", response);
 
-        if (teams.length === 0) {
-          setMembers([]);
-          setTeamName("");
-          return;
-        }
+      const teams = response?.teams || [];
 
-        // Currently displaying the first team
-        const currentTeam = teams[0];
+      if (!isMounted) return;
 
-        setTeamName(currentTeam.teamName || "");
+      if (teams.length === 0) {
+        setMembers([]);
+        setTeamName("");
+        return;
+      }
 
-        const teamMembers = (currentTeam.members || [])
-          .filter((item) => item.user)
-          .map((item) => {
-            const user = item.user;
+      // Currently displaying the first team
+      const currentTeam = teams[0];
 
-            const name =
-              user.name ||
-              user.fullName ||
-              user.email?.split("@")[0] ||
-              "Unknown User";
+      setTeamName(currentTeam.teamName || "");
 
-            const initials = name
-              .trim()
-              .split(/\s+/)
-              .slice(0, 2)
-              .map((word) => word[0])
-              .join("")
-              .toUpperCase();
+      const teamMembers = (currentTeam.members || [])
+        .filter((item) => item.user)
+        .map((item) => {
+          const user = item.user;
 
-            return {
-              id: user._id,
-              name,
-              email: user.email || "",
-              initials,
-              role: item.role || "member",
-              responsibility: "No responsibility assigned",
-            };
-          });
+          const name =
+            user.name ||
+            user.fullName ||
+            user.email?.split("@")[0] ||
+            "Unknown User";
 
-        setMembers(teamMembers);
-      } catch (error) {
-        console.error(
-          "Fetch Team Members Error:",
-          error.response?.data || error
-        );
+          const initials = name
+            .trim()
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((word) => word[0])
+            .join("")
+            .toUpperCase();
 
-        if (isMounted) {
-          setError("Unable to load team members.");
-          setMembers([]);
-        }
-      } finally {
+          return {
+            id: user._id,
+            name,
+            email: user.email || "",
+            initials,
+            role: item.role || "member",
+            responsibility: "No responsibility assigned",
+          };
+        });
+
+      setMembers(teamMembers);
+
+    } catch (error) {
+      console.error(
+        "Fetch Team Members Error:",
+        error.response?.data || error
+      );
+
+      if (isMounted) {
+        setError("Unable to load team members.");
+        setMembers([]);
+      }
+
+    } finally {
+      const elapsedTime = Date.now() - startTime;
+
+      const remainingTime = Math.max(
+        0,
+        LOADING_DURATION - elapsedTime
+      );
+
+      timer = setTimeout(() => {
         if (isMounted) {
           setLoading(false);
         }
-      }
-    };
+      }, remainingTime);
+    }
+  };
 
-    fetchTeamMembers();
+  fetchTeamMembers();
 
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+  return () => {
+    isMounted = false;
+    clearTimeout(timer);
+  };
+}, []);
+
 
   const filtered = members.filter((member) =>
     `${member.name} ${member.email} ${member.role}`

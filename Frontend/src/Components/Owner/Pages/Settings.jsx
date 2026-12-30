@@ -1,5 +1,4 @@
-
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 
 import {
@@ -16,6 +15,8 @@ import {
   getOrganizationDetails,
   updateOrganizationDetails,
 } from "../../../Services/OwnerServices";
+
+const LOADING_DURATION = 1000;
 
 const INITIAL_FORM = {
   name: "",
@@ -35,6 +36,54 @@ const TIMEZONES = [
   "America/Los_Angeles",
 ];
 
+const SettingsSkeleton = ({ pageStyle, cardStyle, isDark }) => {
+  const bar = isDark ? "bg-slate-700/80" : "bg-slate-200/80";
+
+  return (
+    <div
+      className={`min-h-screen space-y-6 px-4 py-4 transition-colors duration-300 ${pageStyle}`}
+    >
+      <div className="space-y-2">
+        <div className={`h-7 w-56 animate-pulse rounded ${bar}`} />
+        <div className={`h-4 w-80 animate-pulse rounded ${bar}`} />
+      </div>
+
+      <div
+        className={`w-full max-w-3xl space-y-6 rounded-2xl border p-5 shadow-sm sm:p-6 ${cardStyle}`}
+      >
+        <div className="flex items-center gap-3">
+          <div className={`h-11 w-11 animate-pulse rounded-xl ${bar}`} />
+          <div className="space-y-2">
+            <div className={`h-5 w-44 animate-pulse rounded ${bar}`} />
+            <div className={`h-4 w-64 animate-pulse rounded ${bar}`} />
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <div className={`h-4 w-32 animate-pulse rounded ${bar}`} />
+          <div className={`h-12 w-full animate-pulse rounded-xl ${bar}`} />
+        </div>
+
+        <div className="space-y-2">
+          <div className={`h-4 w-24 animate-pulse rounded ${bar}`} />
+          <div className={`h-28 w-full animate-pulse rounded-xl ${bar}`} />
+        </div>
+
+        <div className="space-y-2">
+          <div className={`h-4 w-24 animate-pulse rounded ${bar}`} />
+          <div className={`h-12 w-full animate-pulse rounded-xl ${bar}`} />
+        </div>
+
+        <div className="flex flex-wrap gap-3 pt-2">
+          <div className={`h-12 w-36 animate-pulse rounded-xl ${bar}`} />
+          <div className={`h-12 w-24 animate-pulse rounded-xl ${bar}`} />
+          <div className={`h-12 w-28 animate-pulse rounded-xl ${bar}`} />
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const Settings = () => {
   const { organizationId } = useOutletContext();
   const { theme } = useTheme();
@@ -49,6 +98,8 @@ export const Settings = () => {
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  const loadingTimeoutRef = useRef(null);
 
   // Theme styles
   const pageStyle = isDark
@@ -75,53 +126,83 @@ export const Settings = () => {
     ? "border-slate-700 bg-[#171923] text-slate-100 placeholder:text-slate-500"
     : "border-slate-200 bg-white text-slate-800 placeholder:text-slate-400";
 
+  useEffect(() => {
+    return () => {
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current);
+      }
+    };
+  }, []);
+
   // Fetch organization details
-  const fetchOrganization = useCallback(async () => {
-    if (!organizationId) {
-      setError("Organization ID is missing.");
-      setLoading(false);
-      return;
-    }
-
-    try {
-      setLoading(true);
-      setError("");
-      setSuccess("");
-
-      const response = await getOrganizationDetails(organizationId);
-
-      const organization =
-        response?.organization ||
-        response?.data?.organization ||
-        response?.data;
-
-      if (!organization) {
-        throw new Error("Organization details not found.");
+  const fetchOrganization = useCallback(
+    async ({ isRefresh = false } = {}) => {
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current);
+        loadingTimeoutRef.current = null;
       }
 
-      const fetchedData = {
-        name: organization.name || "",
-        description: organization.description || "",
-        timezone: organization.timezone || "UTC",
-      };
+      if (!organizationId) {
+        setError("Organization ID is missing.");
+        setLoading(false);
+        return;
+      }
 
-      setFormData(fetchedData);
-      setOriginalData(fetchedData);
-    } catch (err) {
-      console.error("Fetch Organization Error:", err);
+      const startTime = Date.now();
 
-      setError(
-        err?.response?.data?.message ||
-        err?.message ||
-        "Failed to fetch organization details."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [organizationId]);
+      try {
+        if (!isRefresh) {
+          setLoading(true);
+        }
+        setError("");
+        setSuccess("");
+
+        const response = await getOrganizationDetails(organizationId);
+
+        const organization =
+          response?.organization ||
+          response?.data?.organization ||
+          response?.data;
+
+        if (!organization) {
+          throw new Error("Organization details not found.");
+        }
+
+        const fetchedData = {
+          name: organization.name || "",
+          description: organization.description || "",
+          timezone: organization.timezone || "UTC",
+        };
+
+        setFormData(fetchedData);
+        setOriginalData(fetchedData);
+      } catch (err) {
+        console.error("Fetch Organization Error:", err);
+
+        setError(
+          err?.response?.data?.message ||
+            err?.message ||
+            "Failed to fetch organization details."
+        );
+      } finally {
+        if (!isRefresh) {
+          const elapsedTime = Date.now() - startTime;
+          const remainingTime = Math.max(0, LOADING_DURATION - elapsedTime);
+
+          loadingTimeoutRef.current = setTimeout(() => {
+            setLoading(false);
+            loadingTimeoutRef.current = null;
+          }, remainingTime);
+        } else {
+          setLoading(false);
+        }
+      }
+    },
+    [organizationId]
+  );
 
   useEffect(() => {
-    fetchOrganization();
+    fetchOrganization({ isRefresh: false });
   }, [fetchOrganization]);
 
   // Handle input changes
@@ -199,15 +280,15 @@ export const Settings = () => {
 
       setSuccess(
         response?.message ||
-        "Organization updated successfully."
+          "Organization updated successfully."
       );
     } catch (err) {
       console.error("Update Organization Error:", err);
 
       setError(
         err?.response?.data?.message ||
-        err?.message ||
-        "Failed to update organization."
+          err?.message ||
+          "Failed to update organization."
       );
     } finally {
       setSaving(false);
@@ -217,14 +298,11 @@ export const Settings = () => {
   // Loading
   if (loading) {
     return (
-      <div
-        className={`flex min-h-60 items-center justify-center ${pageStyle}`}
-      >
-        <RefreshCw
-          size={28}
-          className="animate-spin text-purple-600"
-        />
-      </div>
+      <SettingsSkeleton
+        pageStyle={pageStyle}
+        cardStyle={cardStyle}
+        isDark={isDark}
+      />
     );
   }
 
@@ -412,7 +490,7 @@ export const Settings = () => {
 
             <button
               type="button"
-              onClick={fetchOrganization}
+              onClick={() => fetchOrganization({ isRefresh: true })}
               disabled={saving}
               className={`flex items-center gap-2 rounded-xl border px-5 py-3 text-sm font-semibold transition disabled:opacity-50 ${
                 isDark

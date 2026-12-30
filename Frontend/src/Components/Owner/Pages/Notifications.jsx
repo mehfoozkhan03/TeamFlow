@@ -1,5 +1,4 @@
-
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Bell,
   CheckCheck,
@@ -21,6 +20,65 @@ import {
   deleteOwnerNotification,
 } from "../../../Services/OwnerServices";
 
+const LOADING_DURATION = 1000;
+
+const NotificationsSkeleton = ({ isDark, cardStyle, colors }) => {
+  const bar = isDark ? "bg-slate-600/75" : "bg-slate-200/90";
+
+  return (
+    <div
+      aria-busy="true"
+      aria-label="Loading notifications"
+      className="min-h-full px-4 py-5 sm:px-5"
+      style={{
+        backgroundColor: colors.pageBg,
+        color: colors.heading,
+      }}
+    >
+      {/* PAGE HEADER SKELETON */}
+      <div className="mb-7 space-y-2">
+        <div className={`h-8 w-44 animate-pulse rounded-lg ${bar}`} />
+        <div className={`h-4 w-72 max-w-full animate-pulse rounded ${bar}`} />
+      </div>
+
+      {/* TOOLBAR SKELETON */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <div className={`h-4 w-32 animate-pulse rounded ${bar}`} />
+          <div className={`h-6 w-20 animate-pulse rounded-full ${bar}`} />
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <div className={`h-10 w-28 animate-pulse rounded-xl ${bar}`} />
+          <div className={`h-10 w-36 animate-pulse rounded-xl ${bar}`} />
+        </div>
+      </div>
+
+      {/* LIST SKELETON */}
+      <div className="space-y-3">
+        {[0, 1, 2, 3].map((row) => (
+          <div
+            key={row}
+            style={cardStyle}
+            className="flex flex-col gap-4 rounded-2xl border p-4 sm:flex-row sm:items-start sm:p-5"
+          >
+            <div className={`h-11 w-11 shrink-0 animate-pulse rounded-xl ${bar}`} />
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className={`h-4 w-44 animate-pulse rounded ${bar}`} />
+              <div className={`h-4 w-full animate-pulse rounded ${bar}`} />
+              <div className={`h-3 w-28 animate-pulse rounded ${bar}`} />
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <div className={`h-8 w-8 animate-pulse rounded-lg ${bar}`} />
+              <div className={`h-8 w-8 animate-pulse rounded-lg ${bar}`} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
 export const Notifications = () => {
   const { theme } = useTheme();
   const isDark = theme === "dark";
@@ -28,8 +86,12 @@ export const Notifications = () => {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [actionLoading, setActionLoading] = useState("");
+
+  const loadingTimeoutRef = useRef(null);
+  const requestIdRef = useRef(0);
 
   // ================= THEME COLORS =================
 
@@ -60,14 +122,37 @@ export const Notifications = () => {
     errorText: isDark ? "#fca5a5" : "#dc2626",
   };
 
+  useEffect(() => {
+    return () => {
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current);
+      }
+    };
+  }, []);
+
   // ================= FETCH NOTIFICATIONS =================
 
-  const fetchNotifications = useCallback(async () => {
+  const fetchNotifications = useCallback(async ({ isRefresh = false } = {}) => {
+    const currentRequestId = ++requestIdRef.current;
+
+    if (loadingTimeoutRef.current) {
+      clearTimeout(loadingTimeoutRef.current);
+      loadingTimeoutRef.current = null;
+    }
+
+    const startTime = Date.now();
+
     try {
-      setLoading(true);
+      if (isRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
       setError("");
 
       const response = await getOwnerNotifications();
+      if (currentRequestId !== requestIdRef.current) return;
+
       const data = response?.data;
 
       const notificationList = Array.isArray(data)
@@ -86,17 +171,33 @@ export const Notifications = () => {
           notificationList.filter((item) => !item.readAt).length
       );
     } catch (err) {
+      if (currentRequestId !== requestIdRef.current) return;
+
       setError(
-        err.response?.data?.message ||
+        err?.response?.data?.message ||
           "Unable to fetch notifications."
       );
     } finally {
-      setLoading(false);
+      if (currentRequestId !== requestIdRef.current) return;
+
+      setRefreshing(false);
+
+      if (!isRefresh) {
+        const elapsedTime = Date.now() - startTime;
+        const remainingTime = Math.max(0, LOADING_DURATION - elapsedTime);
+
+        loadingTimeoutRef.current = setTimeout(() => {
+          setLoading(false);
+          loadingTimeoutRef.current = null;
+        }, remainingTime);
+      } else {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    fetchNotifications();
+    fetchNotifications({ isRefresh: false });
   }, [fetchNotifications]);
 
   // ================= NOTIFICATION ICON =================
@@ -185,7 +286,7 @@ export const Notifications = () => {
       setUnreadCount((previous) => Math.max(0, previous - 1));
     } catch (err) {
       setError(
-        err.response?.data?.message ||
+        err?.response?.data?.message ||
           "Unable to mark notification as read."
       );
     } finally {
@@ -216,7 +317,7 @@ export const Notifications = () => {
       setUnreadCount(0);
     } catch (err) {
       setError(
-        err.response?.data?.message ||
+        err?.response?.data?.message ||
           "Unable to mark all notifications as read."
       );
     } finally {
@@ -248,7 +349,7 @@ export const Notifications = () => {
       }
     } catch (err) {
       setError(
-        err.response?.data?.message ||
+        err?.response?.data?.message ||
           "Unable to delete notification."
       );
     } finally {
@@ -270,6 +371,16 @@ export const Notifications = () => {
     border: `1px solid ${colors.buttonBorder}`,
     color: colors.buttonText,
   };
+
+  if (loading) {
+    return (
+      <NotificationsSkeleton
+        isDark={isDark}
+        cardStyle={cardStyle}
+        colors={colors}
+      />
+    );
+  }
 
   // ================= UI =================
 
@@ -303,7 +414,6 @@ export const Notifications = () => {
       {/* TOOLBAR */}
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-
         <div className="flex items-center gap-2">
           <span
             className="text-sm font-semibold"
@@ -318,18 +428,18 @@ export const Notifications = () => {
         </div>
 
         <div className="flex flex-wrap gap-2">
-
           {/* REFRESH */}
 
           <button
-            onClick={fetchNotifications}
-            disabled={loading || actionLoading !== ""}
+            type="button"
+            onClick={() => fetchNotifications({ isRefresh: true })}
+            disabled={refreshing || actionLoading !== ""}
             style={refreshButtonStyle}
             className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RefreshCw
               size={16}
-              className={loading ? "animate-spin" : ""}
+              className={refreshing ? "animate-spin" : ""}
             />
             Refresh
           </button>
@@ -337,9 +447,10 @@ export const Notifications = () => {
           {/* MARK ALL READ */}
 
           <button
+            type="button"
             onClick={handleMarkAllRead}
             disabled={
-              loading ||
+              refreshing ||
               unreadCount === 0 ||
               actionLoading !== ""
             }
@@ -351,7 +462,6 @@ export const Notifications = () => {
               ? "Updating..."
               : "Mark all read"}
           </button>
-
         </div>
       </div>
 
@@ -373,26 +483,7 @@ export const Notifications = () => {
       {/* NOTIFICATION LIST */}
 
       <div className="space-y-3">
-
-        {/* LOADING */}
-
-        {loading ? (
-          <div
-            style={cardStyle}
-            className="flex min-h-[190px] flex-col items-center justify-center text-sm"
-          >
-            <RefreshCw
-              size={25}
-              className="mb-3 animate-spin text-purple-500"
-            />
-
-            <p style={{ color: colors.text }}>
-              Loading notifications...
-            </p>
-          </div>
-
-        ) : notifications.length === 0 ? (
-
+        {notifications.length === 0 ? (
           /* EMPTY STATE */
 
           <div
@@ -423,9 +514,7 @@ export const Notifications = () => {
               You are all caught up.
             </p>
           </div>
-
         ) : (
-
           /* NOTIFICATION ITEMS */
 
           notifications.map((item) => {
@@ -462,9 +551,7 @@ export const Notifications = () => {
                 {/* CONTENT */}
 
                 <div className="min-w-0 flex-1">
-
                   <div className="flex flex-wrap items-center gap-2">
-
                     <h3
                       className="text-sm font-bold"
                       style={{ color: colors.heading }}
@@ -481,7 +568,6 @@ export const Notifications = () => {
                         </span>
                       </>
                     )}
-
                   </div>
 
                   <p
@@ -497,15 +583,14 @@ export const Notifications = () => {
                   >
                     {formatTime(item.createdAt)}
                   </p>
-
                 </div>
 
                 {/* ACTIONS */}
 
                 <div className="flex shrink-0 items-center gap-2">
-
                   {isUnread && (
                     <button
+                      type="button"
                       onClick={() => handleMarkRead(item._id)}
                       disabled={isProcessing || actionLoading !== ""}
                       title="Mark as read"
@@ -517,6 +602,7 @@ export const Notifications = () => {
                   )}
 
                   <button
+                    type="button"
                     onClick={() => handleDelete(item._id)}
                     disabled={isProcessing || actionLoading !== ""}
                     title="Delete notification"
@@ -532,13 +618,11 @@ export const Notifications = () => {
                       <Trash2 size={19} />
                     )}
                   </button>
-
                 </div>
               </div>
             );
           })
         )}
-
       </div>
     </div>
   );

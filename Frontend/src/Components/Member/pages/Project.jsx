@@ -78,12 +78,15 @@ export const Projects = () => {
     ? "text-slate-400"
     : "text-slate-500";
 
+
+    const LOADING_DURATION = 1000;
+
   const fetchProjects = useCallback(async () => {
   if (!organizationId) {
     setLoading(false);
     return;
   }
-
+   const startTime = Date.now();
   try {
     setLoading(true);
     setError("");
@@ -103,7 +106,16 @@ export const Projects = () => {
       "Unable to fetch projects"
     );
   } finally {
-    setLoading(false);
+    const elapsedTime = Date.now() - startTime;
+
+    const remainingTime = Math.max(
+      0,
+      LOADING_DURATION - elapsedTime
+    );
+
+    setTimeout(() => {
+      setLoading(false);
+    }, remainingTime);
   }
 }, [organizationId]);
 

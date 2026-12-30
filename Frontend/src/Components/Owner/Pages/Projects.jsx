@@ -1,11 +1,10 @@
-
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   useCallback,
 } from "react";
-
 import { useOutletContext } from "react-router-dom";
 
 import {
@@ -29,8 +28,53 @@ import {
   createOwnerProject,
 } from "../../../Services/OwnerServices";
 
+const LOADING_DURATION = 1000;
+
+const ProjectsSkeleton = ({ cardStyle, isDark }) => {
+  const bar = isDark ? "bg-slate-600/75" : "bg-slate-200/90";
+
+  return (
+    <div
+      aria-busy="true"
+      aria-label="Loading projects"
+      className={`overflow-hidden rounded-2xl border ${cardStyle}`}
+    >
+      <div
+        className={`hidden grid-cols-6 gap-4 border-b px-5 py-3.5 md:grid ${
+          isDark
+            ? "border-slate-700 bg-slate-800"
+            : "border-slate-200 bg-slate-50"
+        }`}
+      >
+        {[0, 1, 2, 3, 4, 5].map((col) => (
+          <div key={col} className={`h-3.5 w-20 animate-pulse rounded ${bar}`} />
+        ))}
+      </div>
+
+      <div className="space-y-4 p-5">
+        {[0, 1, 2, 3].map((row) => (
+          <div
+            key={row}
+            className={`flex items-center justify-between gap-4 border-b pb-4 last:border-b-0 last:pb-0 ${
+              isDark ? "border-slate-700/70" : "border-slate-100"
+            }`}
+          >
+            <div className="flex-1 space-y-2">
+              <div className={`h-4 w-44 animate-pulse rounded ${bar}`} />
+              <div className={`h-3 w-28 animate-pulse rounded ${bar}`} />
+            </div>
+            <div className={`hidden h-3 w-24 animate-pulse rounded sm:block ${bar}`} />
+            <div className={`hidden h-2 w-24 animate-pulse rounded-full md:block ${bar}`} />
+            <div className={`h-6 w-20 animate-pulse rounded-full ${bar}`} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
 export const Projects = () => {
-  const { organizationId } = useOutletContext();
+  const { organizationId } = useOutletContext() || {};
 
   // GLOBAL THEME
   const { theme } = useTheme();
@@ -40,10 +84,14 @@ export const Projects = () => {
   const [search, setSearch] = useState("");
 
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+
+  const loadingTimeoutRef = useRef(null);
+  const requestIdRef = useRef(0);
 
   // ================= THEME STYLES =================
 
@@ -83,26 +131,48 @@ export const Projects = () => {
     ? "divide-slate-700"
     : "divide-slate-200";
 
+  useEffect(() => {
+    return () => {
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current);
+      }
+    };
+  }, []);
+
   // ================= FETCH PROJECTS =================
 
-  const fetchProjects = useCallback(async () => {
-    if (!organizationId) {
-      setError("Organization ID is missing.");
-      setProjects([]);
-      setLoading(false);
-      return;
-    }
+  const fetchProjects = useCallback(
+    async ({ isRefresh = false } = {}) => {
+      const currentRequestId = ++requestIdRef.current;
 
-    try {
-      setLoading(true);
-      setError("");
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current);
+        loadingTimeoutRef.current = null;
+      }
 
-      const response = await getOwnerProjects(organizationId);
+      if (!organizationId) {
+        setError("Organization ID is missing.");
+        setProjects([]);
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
 
-      console.log("Owner Projects Response:", response);
+      const startTime = Date.now();
 
-      const projectList =
-        Array.isArray(response)
+      try {
+        if (isRefresh) {
+          setRefreshing(true);
+        } else {
+          setLoading(true);
+        }
+        setError("");
+
+        const response = await getOwnerProjects(organizationId);
+
+        if (currentRequestId !== requestIdRef.current) return;
+
+        const projectList = Array.isArray(response)
           ? response
           : Array.isArray(response?.projects)
             ? response.projects
@@ -112,27 +182,45 @@ export const Projects = () => {
                 ? response.data
                 : [];
 
-      setProjects(projectList);
-    } catch (err) {
-      console.error("Fetch Projects Error:", err);
+        setProjects(projectList);
+      } catch (err) {
+        if (currentRequestId !== requestIdRef.current) return;
 
-      setError(
-        err?.response?.data?.message ||
-        err?.response?.data?.msg ||
-        err?.message ||
-        "Unable to fetch projects."
-      );
+        console.error("Fetch Projects Error:", err);
 
-      setProjects([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [organizationId]);
+        setError(
+          err?.response?.data?.message ||
+            err?.response?.data?.msg ||
+            err?.message ||
+            "Unable to fetch projects."
+        );
+
+        setProjects([]);
+      } finally {
+        if (currentRequestId !== requestIdRef.current) return;
+
+        setRefreshing(false);
+
+        if (!isRefresh) {
+          const elapsedTime = Date.now() - startTime;
+          const remainingTime = Math.max(0, LOADING_DURATION - elapsedTime);
+
+          loadingTimeoutRef.current = setTimeout(() => {
+            setLoading(false);
+            loadingTimeoutRef.current = null;
+          }, remainingTime);
+        } else {
+          setLoading(false);
+        }
+      }
+    },
+    [organizationId]
+  );
 
   // ================= INITIAL FETCH =================
 
   useEffect(() => {
-    fetchProjects();
+    fetchProjects({ isRefresh: false });
   }, [fetchProjects]);
 
   // ================= CREATE PROJECT =================
@@ -150,17 +238,9 @@ export const Projects = () => {
 
       setIsModalOpen(false);
 
-      await fetchProjects();
+      await fetchProjects({ isRefresh: true });
     } catch (err) {
       console.error("Create Project Error:", err);
-
-      setError(
-        err?.response?.data?.message ||
-        err?.response?.data?.msg ||
-        err?.message ||
-        "Unable to create project."
-      );
-
       throw err;
     } finally {
       setCreating(false);
@@ -186,15 +266,11 @@ export const Projects = () => {
       return Math.min(100, Math.max(0, project.progress));
     }
 
-    const tasks = Array.isArray(project.tasks)
-      ? project.tasks
-      : [];
+    const tasks = Array.isArray(project.tasks) ? project.tasks : [];
 
     if (!tasks.length) return 0;
 
-    const completed = tasks.filter(
-      (task) => task.status === "done"
-    ).length;
+    const completed = tasks.filter((task) => task.status === "done").length;
 
     return Math.round((completed / tasks.length) * 100);
   };
@@ -202,16 +278,18 @@ export const Projects = () => {
   // ================= UI =================
 
   return (
-    <div className={`min-h-full w-full min-w-0 space-y-5 px-4 py-4 transition-colors duration-200 ${pageStyle}`}>
-
+    <div
+      className={`min-h-full w-full min-w-0 space-y-5 px-4 py-4 transition-colors duration-200 ${pageStyle}`}
+    >
       {/* PAGE HEADER */}
 
       <PageHeader
-        title="Projects"
-        description="Manage and monitor all organization projects."
-        action="Create Project"
-        onAction={() => setIsModalOpen(true)}
-      />
+  title="Projects"
+  description="Manage and monitor all organization projects."
+  action="Create Project"
+  onAction={() => setIsModalOpen(true)}
+  loading={loading}
+/>
 
       {/* CREATE PROJECT MODAL */}
 
@@ -225,8 +303,9 @@ export const Projects = () => {
       {/* SEARCH AND REFRESH */}
 
       <div className="flex w-full min-w-0 items-center gap-3">
-
-        <div className={`flex min-w-0 flex-1 items-center gap-3 rounded-xl border px-4 py-3 ${inputContainerStyle}`}>
+        <div
+          className={`flex min-w-0 flex-1 items-center gap-3 rounded-xl border px-4 py-3 ${inputContainerStyle}`}
+        >
           <Search size={18} className={descriptionStyle} />
 
           <input
@@ -240,14 +319,14 @@ export const Projects = () => {
 
         <button
           type="button"
-          onClick={fetchProjects}
-          disabled={loading}
+          onClick={() => fetchProjects({ isRefresh: true })}
+          disabled={loading || refreshing}
           title="Refresh projects"
-          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition ${buttonStyle}`}
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition disabled:opacity-50 ${buttonStyle}`}
         >
           <RefreshCw
             size={18}
-            className={loading ? "animate-spin" : ""}
+            className={loading || refreshing ? "animate-spin" : ""}
           />
         </button>
       </div>
@@ -255,16 +334,18 @@ export const Projects = () => {
       {/* ERROR */}
 
       {error && (
-        <div className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 text-sm ${
-          isDark
-            ? "border-red-900 bg-red-950/40 text-red-300"
-            : "border-red-200 bg-red-50 text-red-700"
-        }`}>
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 text-sm ${
+            isDark
+              ? "border-red-900 bg-red-950/40 text-red-300"
+              : "border-red-200 bg-red-50 text-red-700"
+          }`}
+        >
           <span>{error}</span>
 
           <button
             type="button"
-            onClick={fetchProjects}
+            onClick={() => fetchProjects({ isRefresh: true })}
             className="font-semibold underline"
           >
             Retry
@@ -274,15 +355,7 @@ export const Projects = () => {
 
       {/* LOADING */}
 
-      {loading && (
-        <div className={`rounded-2xl border p-8 text-center ${cardStyle}`}>
-          <RefreshCw className="mx-auto mb-3 animate-spin text-purple-500" size={25} />
-
-          <p className={`text-sm ${descriptionStyle}`}>
-            Loading projects...
-          </p>
-        </div>
-      )}
+      {loading && <ProjectsSkeleton cardStyle={cardStyle} isDark={isDark} />}
 
       {/* EMPTY STATE */}
 
@@ -316,7 +389,6 @@ export const Projects = () => {
 
       {!loading && filteredProjects.length > 0 && (
         <div className="grid grid-cols-1 gap-4 md:hidden">
-
           {filteredProjects.map((project) => {
             const progress = getProgress(project);
 
@@ -325,9 +397,11 @@ export const Projects = () => {
                 key={project._id}
                 className={`overflow-hidden rounded-2xl border shadow-sm ${cardStyle}`}
               >
-                <div className={`flex items-start justify-between gap-3 border-b p-4 ${
-                  isDark ? "border-slate-700" : "border-slate-200"
-                }`}>
+                <div
+                  className={`flex items-start justify-between gap-3 border-b p-4 ${
+                    isDark ? "border-slate-700" : "border-slate-200"
+                  }`}
+                >
                   <div className="min-w-0">
                     <p className={`mb-1 text-xs ${descriptionStyle}`}>
                       PROJECT
@@ -348,9 +422,10 @@ export const Projects = () => {
                 </div>
 
                 <div className="grid grid-cols-2 gap-5 p-4">
-
                   <div>
-                    <div className={`mb-2 flex items-center gap-2 text-xs ${descriptionStyle}`}>
+                    <div
+                      className={`mb-2 flex items-center gap-2 text-xs ${descriptionStyle}`}
+                    >
                       <UserRound size={14} />
                       Team Leader
                     </div>
@@ -361,7 +436,9 @@ export const Projects = () => {
                   </div>
 
                   <div>
-                    <div className={`mb-2 flex items-center gap-2 text-xs ${descriptionStyle}`}>
+                    <div
+                      className={`mb-2 flex items-center gap-2 text-xs ${descriptionStyle}`}
+                    >
                       <Users size={14} />
                       Members
                     </div>
@@ -377,9 +454,11 @@ export const Projects = () => {
                       <span className={headingStyle}>{progress}%</span>
                     </div>
 
-                    <div className={`h-2 overflow-hidden rounded-full ${
-                      isDark ? "bg-slate-700" : "bg-slate-100"
-                    }`}>
+                    <div
+                      className={`h-2 overflow-hidden rounded-full ${
+                        isDark ? "bg-slate-700" : "bg-slate-100"
+                      }`}
+                    >
                       <div
                         className="h-full rounded-full bg-purple-600 transition-all"
                         style={{ width: `${progress}%` }}
@@ -388,11 +467,13 @@ export const Projects = () => {
                   </div>
                 </div>
 
-                <div className={`flex items-center justify-between border-t px-4 py-3 ${
-                  isDark
-                    ? "border-slate-700 bg-slate-800/50"
-                    : "border-slate-200 bg-slate-50"
-                }`}>
+                <div
+                  className={`flex items-center justify-between border-t px-4 py-3 ${
+                    isDark
+                      ? "border-slate-700 bg-slate-800/50"
+                      : "border-slate-200 bg-slate-50"
+                  }`}
+                >
                   <div>
                     <p className={`mb-1 text-xs ${descriptionStyle}`}>
                       Status
@@ -418,10 +499,11 @@ export const Projects = () => {
       {/* DESKTOP PROJECT TABLE */}
 
       {!loading && filteredProjects.length > 0 && (
-        <div className={`hidden overflow-hidden rounded-2xl border shadow-sm md:block ${cardStyle}`}>
+        <div
+          className={`hidden overflow-hidden rounded-2xl border shadow-sm md:block ${cardStyle}`}
+        >
           <div className="w-full overflow-x-auto">
             <table className="w-full min-w-[800px] border-collapse text-left">
-
               <thead className={`border-b ${tableHeaderStyle}`}>
                 <tr>
                   {[
@@ -450,16 +532,18 @@ export const Projects = () => {
                     <tr
                       key={project._id}
                       className={`transition-colors ${
-                        isDark
-                          ? "hover:bg-slate-800/50"
-                          : "hover:bg-slate-50"
+                        isDark ? "hover:bg-slate-800/50" : "hover:bg-slate-50"
                       }`}
                     >
-                      <td className={`whitespace-nowrap px-5 py-4 text-sm font-semibold ${headingStyle}`}>
+                      <td
+                        className={`whitespace-nowrap px-5 py-4 text-sm font-semibold ${headingStyle}`}
+                      >
                         {project.name || "Untitled Project"}
                       </td>
 
-                      <td className={`whitespace-nowrap px-5 py-4 text-sm ${descriptionStyle}`}>
+                      <td
+                        className={`whitespace-nowrap px-5 py-4 text-sm ${descriptionStyle}`}
+                      >
                         {project.owner?.name || "Not assigned"}
                       </td>
 
@@ -469,9 +553,11 @@ export const Projects = () => {
 
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-2">
-                          <div className={`h-2 w-24 overflow-hidden rounded-full ${
-                            isDark ? "bg-slate-700" : "bg-slate-100"
-                          }`}>
+                          <div
+                            className={`h-2 w-24 overflow-hidden rounded-full ${
+                              isDark ? "bg-slate-700" : "bg-slate-100"
+                            }`}
+                          >
                             <div
                               className="h-full rounded-full bg-purple-600"
                               style={{ width: `${progress}%` }}
@@ -505,7 +591,6 @@ export const Projects = () => {
           </div>
         </div>
       )}
-
     </div>
   );
 };

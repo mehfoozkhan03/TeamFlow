@@ -1,5 +1,4 @@
-
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useOutletContext } from "react-router-dom";
 import {
   CheckSquare,
@@ -18,8 +17,40 @@ import StatusBadge from "../Components/StatusBadge";
 
 import { getOwnerTasks } from "../../../Services/OwnerServices";
 
+const LOADING_DURATION = 1000;
+
+const TasksTableSkeleton = ({ isDark }) => {
+  const bar = isDark ? "bg-slate-600/75" : "bg-slate-200/90";
+
+  return (
+    <>
+      {[0, 1, 2, 3, 4].map((row) => (
+        <tr
+          key={row}
+          className={`border-t ${
+            isDark ? "border-slate-700/70" : "border-slate-100"
+          }`}
+        >
+          <td className="px-5 py-4">
+            <div className={`h-4 w-44 animate-pulse rounded ${bar}`} />
+          </td>
+          <td className="px-5 py-4">
+            <div className={`h-4 w-28 animate-pulse rounded ${bar}`} />
+          </td>
+          <td className="px-5 py-4">
+            <div className={`h-4 w-36 animate-pulse rounded ${bar}`} />
+          </td>
+          <td className="px-5 py-4">
+            <div className={`h-6 w-20 animate-pulse rounded-full ${bar}`} />
+          </td>
+        </tr>
+      ))}
+    </>
+  );
+};
+
 export const Tasks = () => {
-  const { organizationId } = useOutletContext();
+  const { organizationId } = useOutletContext() || {};
   const { theme } = useTheme();
 
   const isDark = theme === "dark";
@@ -27,7 +58,11 @@ export const Tasks = () => {
   const [tasks, setTasks] = useState([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+
+  const loadingTimeoutRef = useRef(null);
+  const requestIdRef = useRef(0);
 
   // Theme styles
   const pageStyle = isDark
@@ -37,14 +72,6 @@ export const Tasks = () => {
   const cardStyle = isDark
     ? "border-slate-700 bg-[#202433]"
     : "border-slate-200 bg-white";
-
-  const headingStyle = isDark
-    ? "text-slate-100"
-    : "text-slate-800";
-
-  const descriptionStyle = isDark
-    ? "text-slate-400"
-    : "text-slate-500";
 
   const inputStyle = isDark
     ? "text-slate-100 placeholder:text-slate-500"
@@ -62,50 +89,95 @@ export const Tasks = () => {
     ? "text-slate-400"
     : "text-slate-500";
 
-  // Fetch organization tasks
-  const fetchTasks = useCallback(async () => {
-    if (!organizationId) {
-      setError("Organization ID is missing.");
-      setTasks([]);
-      setLoading(false);
-      return;
-    }
-
-    try {
-      setLoading(true);
-      setError("");
-
-      const response = await getOwnerTasks(organizationId);
-
-      const taskList = Array.isArray(response)
-        ? response
-        : Array.isArray(response?.tasks)
-          ? response.tasks
-          : Array.isArray(response?.data?.tasks)
-            ? response.data.tasks
-            : Array.isArray(response?.data)
-              ? response.data
-              : [];
-
-      setTasks(taskList);
-    } catch (err) {
-      console.error("Fetch Tasks Error:", err);
-
-      setError(
-        err?.response?.data?.message ||
-        err?.response?.data?.msg ||
-        err?.message ||
-        "Unable to fetch organization tasks."
-      );
-
-      setTasks([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [organizationId]);
+  const skeletonBar = isDark ? "bg-slate-600/80" : "bg-slate-200/90";
 
   useEffect(() => {
-    fetchTasks();
+    return () => {
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  // Fetch organization tasks
+  const fetchTasks = useCallback(
+    async ({ isRefresh = false } = {}) => {
+      const currentRequestId = ++requestIdRef.current;
+
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current);
+        loadingTimeoutRef.current = null;
+      }
+
+      if (!organizationId) {
+        setError("Organization ID is missing.");
+        setTasks([]);
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
+
+      const startTime = Date.now();
+
+      try {
+        if (isRefresh) {
+          setRefreshing(true);
+        } else {
+          setLoading(true);
+        }
+        setError("");
+
+        const response = await getOwnerTasks(organizationId);
+
+        if (currentRequestId !== requestIdRef.current) return;
+
+        const taskList = Array.isArray(response)
+          ? response
+          : Array.isArray(response?.tasks)
+            ? response.tasks
+            : Array.isArray(response?.data?.tasks)
+              ? response.data.tasks
+              : Array.isArray(response?.data)
+                ? response.data
+                : [];
+
+        setTasks(taskList);
+      } catch (err) {
+        if (currentRequestId !== requestIdRef.current) return;
+
+        console.error("Fetch Tasks Error:", err);
+
+        setError(
+          err?.response?.data?.message ||
+            err?.response?.data?.msg ||
+            err?.message ||
+            "Unable to fetch organization tasks."
+        );
+
+        setTasks([]);
+      } finally {
+        if (currentRequestId !== requestIdRef.current) return;
+
+        setRefreshing(false);
+
+        if (!isRefresh) {
+          const elapsedTime = Date.now() - startTime;
+          const remainingTime = Math.max(0, LOADING_DURATION - elapsedTime);
+
+          loadingTimeoutRef.current = setTimeout(() => {
+            setLoading(false);
+            loadingTimeoutRef.current = null;
+          }, remainingTime);
+        } else {
+          setLoading(false);
+        }
+      }
+    },
+    [organizationId]
+  );
+
+  useEffect(() => {
+    fetchTasks({ isRefresh: false });
   }, [fetchTasks]);
 
   // Task statistics
@@ -150,69 +222,101 @@ export const Tasks = () => {
   };
 
   return (
-    <div className={`min-h-screen px-4 py-4 transition-colors duration-300 ${pageStyle}`}>
-
+    <div
+      className={`min-h-screen px-4 py-4 transition-colors duration-300 ${pageStyle}`}
+    >
       {/* Page Header */}
       <PageHeader
         title="Tasks"
         description="View and monitor tasks across your organization."
+        loading={loading}
+        isDark={isDark}
       />
 
       {/* Task Statistics */}
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <StatCard
           title="Total Tasks"
-          value={loading ? "..." : totalTasks}
+          value={totalTasks}
           icon={CheckSquare}
+          loading={loading}
+          isDark={isDark}
         />
 
         <StatCard
           title="In Progress"
-          value={loading ? "..." : inProgressTasks}
+          value={inProgressTasks}
           icon={Clock}
+          loading={loading}
+          isDark={isDark}
         />
 
         <StatCard
           title="Completed"
-          value={loading ? "..." : completedTasks}
+          value={completedTasks}
           icon={CheckCircle}
+          loading={loading}
+          isDark={isDark}
         />
       </div>
 
       {/* Search and Refresh */}
       <div className="mb-5 flex items-center justify-between gap-3">
+        {loading ? (
+          <>
+            <div
+              aria-busy="true"
+              aria-label="Loading search"
+              className={`flex h-12 w-full items-center gap-3 rounded-xl border px-4 sm:max-w-sm ${cardStyle}`}
+            >
+              <div
+                className={`h-4 w-4 shrink-0 animate-pulse rounded ${skeletonBar}`}
+              />
+              <div
+                className={`h-4 w-36 animate-pulse rounded ${skeletonBar}`}
+              />
+            </div>
 
-        {/* Search */}
-        <div
-          className={`flex w-full items-center gap-3 rounded-xl border px-4 py-3 transition-colors sm:max-w-sm ${cardStyle}`}
-        >
-          <Search size={18} className={mutedStyle} />
+            <div
+              className={`h-11 w-11 shrink-0 animate-pulse rounded-xl border ${cardStyle}`}
+            />
+          </>
+        ) : (
+          <>
+            {/* Search */}
+            <div
+              className={`flex w-full items-center gap-3 rounded-xl border px-4 py-3 transition-colors sm:max-w-sm ${cardStyle}`}
+            >
+              <Search size={18} className={mutedStyle} />
 
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search tasks..."
-            className={`w-full min-w-0 border-0 !bg-transparent p-0 text-sm shadow-none outline-none focus:ring-0 ${inputStyle}`}
-          />
-        </div>
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search tasks..."
+                className={`w-full min-w-0 border-0 !bg-transparent p-0 text-sm shadow-none outline-none focus:ring-0 ${inputStyle}`}
+              />
+            </div>
 
-        {/* Refresh */}
-        <button
-          onClick={fetchTasks}
-          disabled={loading}
-          className={`rounded-lg border p-3 transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-            isDark
-              ? "border-slate-700 bg-[#202433] text-slate-300 hover:bg-slate-700"
-              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
-          }`}
-          title="Refresh tasks"
-        >
-          <RefreshCw
-            size={18}
-            className={loading ? "animate-spin" : ""}
-          />
-        </button>
+            {/* Refresh */}
+            <button
+              type="button"
+              onClick={() => fetchTasks({ isRefresh: true })}
+              disabled={refreshing}
+              className={`rounded-lg border p-3 transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                isDark
+                  ? "border-slate-700 bg-[#202433] text-slate-300 hover:bg-slate-700"
+                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
+              }`}
+              title="Refresh tasks"
+            >
+              <RefreshCw
+                size={18}
+                className={refreshing ? "animate-spin" : ""}
+              />
+            </button>
+          </>
+        )}
       </div>
 
       {/* Error */}
@@ -227,7 +331,8 @@ export const Tasks = () => {
           <span>{error}</span>
 
           <button
-            onClick={fetchTasks}
+            type="button"
+            onClick={() => fetchTasks({ isRefresh: true })}
             className="shrink-0 font-semibold underline"
           >
             Retry
@@ -243,14 +348,7 @@ export const Tasks = () => {
           headers={["Task", "Project", "Assigned To", "Status"]}
         >
           {loading ? (
-            <tr>
-              <td
-                colSpan={4}
-                className={`px-5 py-8 text-center text-sm ${mutedStyle}`}
-              >
-                Loading tasks...
-              </td>
-            </tr>
+            <TasksTableSkeleton isDark={isDark} />
           ) : filteredTasks.length === 0 ? (
             <tr>
               <td

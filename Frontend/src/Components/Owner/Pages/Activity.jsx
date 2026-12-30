@@ -1,5 +1,4 @@
-
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 
 import {
@@ -19,6 +18,27 @@ import PageHeader from "../Components/PageHeader";
 
 import { getOwnerActivities } from "../../../Services/OwnerServices";
 
+const LOADING_DURATION = 1000;
+
+const ActivitySkeleton = ({ isDark }) => {
+  const bar = isDark ? "bg-slate-700/80" : "bg-slate-200/80";
+
+  return (
+    <div className="space-y-7">
+      {[0, 1, 2, 3, 4].map((row) => (
+        <div key={row} className="flex gap-4">
+          <div className={`h-11 w-11 shrink-0 animate-pulse rounded-full ${bar}`} />
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className={`h-4 w-3/4 animate-pulse rounded ${bar}`} />
+            <div className={`h-3 w-36 animate-pulse rounded ${bar}`} />
+            <div className={`h-3 w-28 animate-pulse rounded ${bar}`} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+};
+
 export const Activity = () => {
   const { organizationId } = useOutletContext();
   const { theme } = useTheme();
@@ -27,7 +47,10 @@ export const Activity = () => {
 
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+
+  const loadingTimeoutRef = useRef(null);
 
   // ================= THEME STYLES =================
 
@@ -51,55 +74,90 @@ export const Activity = () => {
     ? "text-slate-500"
     : "text-slate-400";
 
+  useEffect(() => {
+    return () => {
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current);
+      }
+    };
+  }, []);
+
   // ================= FETCH ACTIVITIES =================
 
-  const fetchActivities = useCallback(async () => {
-    if (!organizationId) {
-      setActivities([]);
-      setError("Organization ID is missing.");
-      setLoading(false);
-      return;
-    }
+  const fetchActivities = useCallback(
+    async ({ isRefresh = false } = {}) => {
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current);
+        loadingTimeoutRef.current = null;
+      }
 
-    try {
-      setLoading(true);
-      setError("");
+      if (!organizationId) {
+        setActivities([]);
+        setError("Organization ID is missing.");
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
 
-      const response = await getOwnerActivities(organizationId);
+      const startTime = Date.now();
 
-      console.log("Organization Activities:", response);
+      try {
+        if (isRefresh) {
+          setRefreshing(true);
+        } else {
+          setLoading(true);
+        }
+        setError("");
 
-      const activityList = Array.isArray(response)
-        ? response
-        : Array.isArray(response?.activities)
-          ? response.activities
-          : Array.isArray(response?.data?.activities)
-            ? response.data.activities
-            : Array.isArray(response?.data)
-              ? response.data
-              : [];
+        const response = await getOwnerActivities(organizationId);
 
-      setActivities(activityList);
-    } catch (err) {
-      console.error("Fetch Activities Error:", err);
+        console.log("Organization Activities:", response);
 
-      setError(
-        err?.response?.data?.message ||
-        err?.response?.data?.msg ||
-        err?.message ||
-        "Unable to fetch organization activities."
-      );
+        const activityList = Array.isArray(response)
+          ? response
+          : Array.isArray(response?.activities)
+            ? response.activities
+            : Array.isArray(response?.data?.activities)
+              ? response.data.activities
+              : Array.isArray(response?.data)
+                ? response.data
+                : [];
 
-      setActivities([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [organizationId]);
+        setActivities(activityList);
+      } catch (err) {
+        console.error("Fetch Activities Error:", err);
+
+        setError(
+          err?.response?.data?.message ||
+            err?.response?.data?.msg ||
+            err?.message ||
+            "Unable to fetch organization activities."
+        );
+
+        setActivities([]);
+      } finally {
+        setRefreshing(false);
+
+        if (!isRefresh) {
+          const elapsedTime = Date.now() - startTime;
+          const remainingTime = Math.max(0, LOADING_DURATION - elapsedTime);
+
+          loadingTimeoutRef.current = setTimeout(() => {
+            setLoading(false);
+            loadingTimeoutRef.current = null;
+          }, remainingTime);
+        } else {
+          setLoading(false);
+        }
+      }
+    },
+    [organizationId]
+  );
 
   // ================= INITIAL FETCH =================
 
   useEffect(() => {
-    fetchActivities();
+    fetchActivities({ isRefresh: false });
   }, [fetchActivities]);
 
   // ================= ACTIVITY ICON =================
@@ -108,17 +166,11 @@ export const Activity = () => {
     const action = activity.action?.toLowerCase() || "";
     const entityType = activity.entityType?.toLowerCase() || "";
 
-    if (
-      entityType === "project" ||
-      action.includes("project")
-    ) {
+    if (entityType === "project" || action.includes("project")) {
       return FolderKanban;
     }
 
-    if (
-      entityType === "task" ||
-      action.includes("task")
-    ) {
+    if (entityType === "task" || action.includes("task")) {
       return CheckCircle;
     }
 
@@ -131,17 +183,11 @@ export const Activity = () => {
       return Users;
     }
 
-    if (
-      entityType === "comment" ||
-      action.includes("comment")
-    ) {
+    if (entityType === "comment" || action.includes("comment")) {
       return MessageSquare;
     }
 
-    if (
-      entityType === "organization" ||
-      action.includes("setting")
-    ) {
+    if (entityType === "organization" || action.includes("setting")) {
       return Settings;
     }
 
@@ -183,6 +229,7 @@ export const Activity = () => {
       <PageHeader
         title="Activity"
         description="Track important actions across your organization."
+        loading={loading}
       />
 
       {/* REFRESH BUTTON */}
@@ -190,8 +237,8 @@ export const Activity = () => {
       <div className="mb-5 flex justify-end">
         <button
           type="button"
-          onClick={fetchActivities}
-          disabled={loading}
+          onClick={() => fetchActivities({ isRefresh: true })}
+          disabled={loading || refreshing}
           className={`flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
             isDark
               ? "border-slate-700 bg-[#202433] text-slate-300 hover:bg-slate-700"
@@ -200,7 +247,7 @@ export const Activity = () => {
         >
           <RefreshCw
             size={16}
-            className={loading ? "animate-spin" : ""}
+            className={loading || refreshing ? "animate-spin" : ""}
           />
 
           Refresh
@@ -221,7 +268,7 @@ export const Activity = () => {
 
           <button
             type="button"
-            onClick={fetchActivities}
+            onClick={() => fetchActivities({ isRefresh: true })}
             className="shrink-0 font-semibold underline"
           >
             Retry
@@ -235,16 +282,7 @@ export const Activity = () => {
         className={`rounded-2xl border p-5 shadow-sm transition-colors duration-300 sm:p-6 ${cardStyle}`}
       >
         {loading ? (
-          <div
-            className={`flex flex-col items-center justify-center py-12 text-sm ${descriptionStyle}`}
-          >
-            <RefreshCw
-              size={24}
-              className="mb-3 animate-spin text-purple-600"
-            />
-
-            Loading activities...
-          </div>
+          <ActivitySkeleton isDark={isDark} />
         ) : activities.length === 0 ? (
           /* EMPTY STATE */
 
@@ -275,10 +313,7 @@ export const Activity = () => {
               const Icon = getActivityIcon(item);
 
               return (
-                <div
-                  key={item._id}
-                  className="flex gap-4"
-                >
+                <div key={item._id} className="flex gap-4">
                   {/* Activity Icon */}
 
                   <div
